@@ -9,6 +9,7 @@ import { naqshCraftSeeds, naqshRegions } from "../data/naqsh-catalog";
 
 const refreshedCatalogSlugs = new Set([
   "madinah-rowashin",
+  "asir-wood-tar",
   "riyadh-dallah",
   "makkah-silver",
   "tabuk-leatherwork",
@@ -19,8 +20,8 @@ const regionScopedSlugs = new Set(["sadu", "khous"]);
 
 /**
  * Insert starter reference data once. Conflicts are intentionally ignored:
- * edits made by the team are never overwritten, except for the five explicitly
- * refreshed reference cards and the two user-requested region assignments.
+ * edits made by the team are never overwritten, except for explicitly refreshed
+ * reference cards and the two user-requested region assignments.
  */
 export async function seedNaqshCatalog() {
   await db
@@ -59,7 +60,8 @@ export async function seedNaqshCatalog() {
       await db
         .update(naqshCraftsTable)
         .set({
-          ...(craft.slug === "madinah-rowashin"
+          ...(craft.slug === "madinah-rowashin" ||
+          craft.slug === "asir-wood-tar"
             ? {
                 name: craft.name,
                 cardDescription: craft.cardDescription,
