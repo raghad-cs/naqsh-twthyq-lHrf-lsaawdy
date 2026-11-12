@@ -8,6 +8,7 @@ import {
 import { naqshCraftSeeds, naqshRegions } from "../data/naqsh-catalog";
 
 const refreshedCatalogSlugs = new Set([
+  "madinah-rowashin",
   "riyadh-dallah",
   "makkah-silver",
   "tabuk-leatherwork",
@@ -58,6 +59,18 @@ export async function seedNaqshCatalog() {
       await db
         .update(naqshCraftsTable)
         .set({
+          ...(craft.slug === "madinah-rowashin"
+            ? {
+                name: craft.name,
+                cardDescription: craft.cardDescription,
+                summary: craft.summary,
+                materials: [...craft.materials],
+                tools: [...craft.tools],
+                uses: [...craft.uses],
+                steps: [...craft.steps],
+                isUnderDocumentation: craft.isUnderDocumentation,
+              }
+            : {}),
           image: craft.image,
           imageAlt: craft.imageAlt,
           methodNote: craft.methodNote,
