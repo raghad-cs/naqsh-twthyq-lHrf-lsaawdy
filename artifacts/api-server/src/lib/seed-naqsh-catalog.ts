@@ -14,6 +14,7 @@ const refreshedCatalogSlugs = new Set([
   "northern-henna",
   "najran-hubar",
   "baha-janabi",
+  "jouf-stone-carving",
   "riyadh-dallah",
   "makkah-silver",
   "tabuk-leatherwork",
@@ -69,7 +70,8 @@ export async function seedNaqshCatalog() {
           craft.slug === "northern-kohl" ||
           craft.slug === "northern-henna" ||
           craft.slug === "najran-hubar" ||
-          craft.slug === "baha-janabi"
+          craft.slug === "baha-janabi" ||
+          craft.slug === "jouf-stone-carving"
             ? {
                 name: craft.name,
                 cardDescription: craft.cardDescription,
