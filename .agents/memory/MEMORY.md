@@ -1,0 +1,1 @@
+- [App Storage decision](naqsh-storage.md) — image storage is deferred; get explicit approval before provisioning App Storage.

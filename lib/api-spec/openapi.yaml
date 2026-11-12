@@ -10,6 +10,8 @@ servers:
 tags:
   - name: health
     description: Health operations
+  - name: naqsh
+    description: Naqsh craft documentation drafts
 paths:
   /healthz:
     get:
@@ -24,6 +26,75 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+  /naqsh/drafts:
+    post:
+      operationId: createNaqshDraft
+      tags: [naqsh]
+      summary: Create a documentation draft
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NaqshDraftInput"
+      responses:
+        "201":
+          description: Draft created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NaqshDraft"
+        "400":
+          description: Invalid draft
+  /naqsh/drafts/{id}:
+    get:
+      operationId: getNaqshDraft
+      tags: [naqsh]
+      summary: Retrieve a documentation draft
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Draft found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NaqshDraft"
+        "404":
+          description: Draft not found
+    put:
+      operationId: updateNaqshDraft
+      tags: [naqsh]
+      summary: Save changes to a documentation draft
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NaqshDraftInput"
+      responses:
+        "200":
+          description: Draft saved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NaqshDraft"
+        "400":
+          description: Invalid draft
+        "404":
+          description: Draft not found
 components:
   schemas:
     HealthStatus:
@@ -33,4 +104,57 @@ components:
           type: string
       required:
         - status
+    NaqshDraftFields:
+      type: object
+      additionalProperties: false
+      properties:
+        craftName:
+          type: string
+          maxLength: 160
+        region:
+          type: string
+          maxLength: 120
+        tools:
+          type: string
+          maxLength: 2000
+        materials:
+          type: string
+          maxLength: 2000
+        steps:
+          type: string
+          maxLength: 4000
+        story:
+          type: string
+          maxLength: 8000
+        storytellerName:
+          type: string
+          maxLength: 160
+      required: [craftName, region, tools, materials, steps, story, storytellerName]
+    NaqshDraftInput:
+      type: object
+      additionalProperties: false
+      properties:
+        originalText:
+          type: string
+          maxLength: 12000
+        fields:
+          $ref: "#/components/schemas/NaqshDraftFields"
+      required: [originalText, fields]
+    NaqshDraft:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        originalText:
+          type: string
+        fields:
+          $ref: "#/components/schemas/NaqshDraftFields"
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      required: [id, originalText, fields, createdAt, updatedAt]
 

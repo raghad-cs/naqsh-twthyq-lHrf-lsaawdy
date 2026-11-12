@@ -1,0 +1,28 @@
+kind = "web"
+previewPath = "/"
+title = "نَقش"
+description = "منصة عربية لحفظ الحرف السعودية وقصص أصحابها، مع استكشاف الحرف وتوثيق الروايات ومراجعتها."
+version = "1.0.0"
+id = "artifacts/naqsh"
+router = "path"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 26241
+
+[services.development]
+run = "pnpm --filter @workspace/naqsh run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/naqsh", "run", "build" ]
+serve = "static"
+publicDir = "artifacts/naqsh/dist/public"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "26241"
+BASE_PATH = "/"
