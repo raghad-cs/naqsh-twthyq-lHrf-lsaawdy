@@ -145,8 +145,8 @@ paths:
                 $ref: "#/components/schemas/NaqshCraft"
         "401":
           description: Administrator session required
-        "403":
-          description: Administrator permission required
+        "503":
+          description: Administrator code is not configured
   /naqsh/crafts/{slug}:
     get:
       operationId: getNaqshCraft
@@ -185,8 +185,8 @@ paths:
                 $ref: "#/components/schemas/NaqshCraftList"
         "401":
           description: Administrator session required
-        "403":
-          description: Administrator permission required
+        "503":
+          description: Administrator code is not configured
   /naqsh/drafts:
     post:
       operationId: createNaqshDraft
@@ -209,6 +209,8 @@ paths:
                 $ref: "#/components/schemas/NaqshDraft"
         "401":
           description: Guest session required
+        "429":
+          description: Draft creation limit exceeded
         "400":
           description: Invalid draft
     get:
@@ -251,8 +253,6 @@ paths:
           description: Record not found
         "401":
           description: Guest session required
-        "403":
-          description: Record belongs to another browser session
     patch:
       operationId: updateNaqshDraft
       tags: [naqsh]
@@ -285,8 +285,6 @@ paths:
           description: Draft not found
         "401":
           description: Guest session required
-        "403":
-          description: Draft belongs to another browser session or is no longer editable
   /naqsh/drafts/{id}/submit:
     post:
       operationId: submitNaqshDraft
@@ -318,8 +316,10 @@ paths:
           description: Missing required fields or consent
         "401":
           description: Guest session required
-        "403":
-          description: Draft belongs to another browser session or cannot be submitted
+        "404":
+          description: Draft is not owned by this browser or cannot be submitted
+        "429":
+          description: Submission limit exceeded
   /naqsh/admin/submissions:
     get:
       operationId: listNaqshSubmissions
@@ -343,8 +343,8 @@ paths:
                 $ref: "#/components/schemas/NaqshDraftList"
         "401":
           description: Administrator session required
-        "403":
-          description: Administrator permission required
+        "503":
+          description: Administrator code is not configured
   /naqsh/admin/submissions/{id}/review:
     patch:
       operationId: reviewNaqshSubmission
@@ -376,8 +376,8 @@ paths:
           description: Invalid review action
         "401":
           description: Administrator session required
-        "403":
-          description: Administrator permission required
+        "503":
+          description: Administrator code is not configured
         "404":
           description: Submission not found
   /naqsh/assistant/status:

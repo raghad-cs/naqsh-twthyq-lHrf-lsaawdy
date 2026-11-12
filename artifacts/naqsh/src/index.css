@@ -543,12 +543,15 @@ button, a { -webkit-tap-highlight-color: transparent; }
 .small-meta span { display: inline-flex; align-items: center; gap: 7px; }
 .small-meta svg { width: 15px; height: 15px; }
 .mobile-nav { display: none; }
+.nav-drafts-link { display: none; }
 .appear { animation: appear .45s both; }
 @keyframes appear { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
 @media (max-width: 780px) {
   .page-frame { padding-bottom:100px; }
   .site-header { padding: 16px 19px; }
   .main-nav { position: fixed; bottom: 10px; right: 12px; left: 12px; z-index: 50; justify-content: space-around; padding: 8px; background: #f8f2e8ed; backdrop-filter: blur(14px); border: 1px solid #d8c9b5; border-radius: 20px; box-shadow: 0 12px 36px #38261622; gap: 0; }
+  .nav-drafts-link { display: block; }
+  .account-action { display: none; }
   .nav-link { padding: 10px 12px; font-size: 13px; }
   .header-action { min-height: 46px; padding: 0 14px; font-size: 13px; }
   .header-action svg { width: 16px; height: 16px; }

@@ -43,6 +43,7 @@ The app supports the Arabic RTL home page, craft search and regional map, the ا
 ## User preferences
 
 - Do not enable a paid service before explaining why it is needed and its cost.
+- Do not incur charges beyond the user's subscription allowance. Leave usage-billed AI and transcription disabled until a no-overage spending cap is verified and the user explicitly approves activation.
 - The user deferred App Storage after reviewing usage-based rates; get approval before provisioning it.
 
 ## Gotchas
