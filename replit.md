@@ -30,15 +30,15 @@
 
 ## Architecture decisions
 
-- Draft text and structured fields are stored separately so the original story remains editable and unchanged unless the writer edits it.
-- Drafts use the existing PostgreSQL database; no draft-list endpoint is exposed.
-- The initial السدو and صناعة الخوص catalog is bundled in one source module; there is no craft catalog table in PostgreSQL. Keep its card and detail content in sync through that shared source.
-- The three supplied craft photographs are static app assets. App Storage and participant image uploads remain disabled.
-- Speech recognition and AI are intentionally not enabled yet.
+- Draft text and structured fields are stored separately; the participant can review and edit both before submission.
+- Drafts, review status, regions, crafts, and region associations use the existing PostgreSQL database. Draft reads and mutations are restricted to the owning signed-in account.
+- Catalog seed data is idempotent: it creates the initial الحرف and regions without overwriting later edits. Public stories appear only after moderator approval and publication consent.
+- The three supplied craft photographs are static app assets. App Storage and participant image uploads remain disabled pending explicit approval.
+- Browser audio capture and local playback are available. Server transcription and the AI helper are implemented behind disabled service flags; no audio or story text is sent to an AI provider unless the services are explicitly configured and enabled.
 
 ## Product
 
-The app supports browsing the السدو and صناعة الخوص entries with their supplied descriptions, references, and photographs, plus writing, editing, and resuming a server-saved draft. Audio, AI, moderation, approval, publishing, and the regional map are not implemented yet.
+The app supports the Arabic RTL home page, craft search and regional map, the السدو and صناعة الخوص reference entries, authenticated draft writing and editing, separate publication and attribution choices, and a server-protected review and approval flow. New participant image uploads remain unavailable because App Storage was deferred. AI assistance and transcription remain disabled until explicitly approved.
 
 ## User preferences
 
@@ -48,7 +48,8 @@ The app supports browsing the السدو and صناعة الخوص entries with 
 ## Gotchas
 
 - API route paths include `/api`; draft field and original-text size limits are defined in OpenAPI.
-- Draft URLs use UUIDs as access keys. Anyone who obtains a draft URL can retrieve that draft; do not describe drafts as private or authenticated.
+- Draft URLs use UUIDs, but every draft API read and mutation checks the signed-in owner on the server. Admin review APIs check the application role server-side.
+- The first admin role is bootstrapped only for the verified primary email configured in `NAQSH_ADMIN_EMAIL`; never add a shared password or a development-only auth bypass.
 
 ## Pointers
 

@@ -673,6 +673,107 @@ export function useGetNaqshCraft<TData = Awaited<ReturnType<typeof getNaqshCraft
 
 
 
+export const getListNaqshAdminCraftsUrl = () => {
+
+
+
+
+  return `/api/naqsh/admin/crafts`
+}
+
+/**
+ * @summary List all catalog crafts for an administrator
+ */
+export const listNaqshAdminCrafts = async ( options?: Parameters<typeof customFetch>[1]): Promise<NaqshCraftList> => {
+
+  return customFetch<NaqshCraftList>(getListNaqshAdminCraftsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListNaqshAdminCraftsQueryKey = () => {
+    return [
+    `/api/naqsh/admin/crafts`
+    ] as const;
+    }
+
+
+export const getListNaqshAdminCraftsQueryOptions = <TData = Awaited<ReturnType<typeof listNaqshAdminCrafts>>, TError = ErrorType<void>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listNaqshAdminCrafts>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListNaqshAdminCraftsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listNaqshAdminCrafts>>> = ({ signal }) => listNaqshAdminCrafts({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listNaqshAdminCrafts>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListNaqshAdminCraftsQueryResult = NonNullable<Awaited<ReturnType<typeof listNaqshAdminCrafts>>>
+export type ListNaqshAdminCraftsQueryError = ErrorType<void>
+
+
+export function useListNaqshAdminCrafts<TData = Awaited<ReturnType<typeof listNaqshAdminCrafts>>, TError = ErrorType<void>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listNaqshAdminCrafts>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listNaqshAdminCrafts>>,
+          TError,
+          Awaited<ReturnType<typeof listNaqshAdminCrafts>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListNaqshAdminCrafts<TData = Awaited<ReturnType<typeof listNaqshAdminCrafts>>, TError = ErrorType<void>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listNaqshAdminCrafts>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listNaqshAdminCrafts>>,
+          TError,
+          Awaited<ReturnType<typeof listNaqshAdminCrafts>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListNaqshAdminCrafts<TData = Awaited<ReturnType<typeof listNaqshAdminCrafts>>, TError = ErrorType<void>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listNaqshAdminCrafts>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary List all catalog crafts for an administrator
+ */
+
+export function useListNaqshAdminCrafts<TData = Awaited<ReturnType<typeof listNaqshAdminCrafts>>, TError = ErrorType<void>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listNaqshAdminCrafts>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListNaqshAdminCraftsQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
 export const getCreateNaqshDraftUrl = () => {
 
 

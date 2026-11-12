@@ -206,6 +206,46 @@ export const GetNaqshCraftResponse = zod.object({
 
 
 /**
+ * @summary List all catalog crafts for an administrator
+ */
+export const ListNaqshAdminCraftsResponseItem = zod.object({
+  "id": zod.string().uuid(),
+  "slug": zod.string(),
+  "name": zod.string(),
+  "cardDescription": zod.string(),
+  "summary": zod.string(),
+  "image": zod.string(),
+  "imageAlt": zod.string(),
+  "materials": zod.array(zod.string()),
+  "tools": zod.array(zod.string()),
+  "uses": zod.array(zod.string()),
+  "steps": zod.array(zod.string()),
+  "methodNote": zod.string(),
+  "isUnderDocumentation": zod.boolean(),
+  "regions": zod.array(zod.object({
+  "slug": zod.string(),
+  "name": zod.string(),
+  "sortOrder": zod.number().int(),
+  "displayName": zod.string().optional()
+})),
+  "references": zod.array(zod.object({
+  "title": zod.string(),
+  "url": zod.string().url()
+})),
+  "stories": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "storytellerName": zod.string(),
+  "story": zod.string(),
+  "regionSlug": zod.string(),
+  "regionName": zod.string(),
+  "locality": zod.string(),
+  "approvedAt": zod.coerce.date()
+}))
+})
+export const ListNaqshAdminCraftsResponse = zod.array(ListNaqshAdminCraftsResponseItem)
+
+
+/**
  * @summary Create a documentation draft
  */
 export const createNaqshDraftBodyOriginalTextMax = 12000;

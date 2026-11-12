@@ -38,6 +38,7 @@ async function toPublicCraft(
     .select({
       id: naqshDraftsTable.id,
       fields: naqshDraftsTable.fields,
+      consentToAttribution: naqshDraftsTable.consentToAttribution,
       reviewedAt: naqshDraftsTable.reviewedAt,
     })
     .from(naqshDraftsTable)
@@ -46,7 +47,6 @@ async function toPublicCraft(
         eq(naqshDraftsTable.craftSlug, craft.slug),
         eq(naqshDraftsTable.status, "approved"),
         eq(naqshDraftsTable.consentToPublish, true),
-        eq(naqshDraftsTable.consentToAttribution, true),
       ),
     )
     .orderBy(asc(naqshDraftsTable.reviewedAt));
@@ -56,7 +56,7 @@ async function toPublicCraft(
       entry.fields && typeof entry.fields === "object"
         ? (entry.fields as Record<string, unknown>)
         : {};
-    const storytellerName =
+    const submittedName =
       typeof fields.storytellerName === "string"
         ? fields.storytellerName.trim()
         : "";
@@ -66,12 +66,15 @@ async function toPublicCraft(
         ? fields.adminRegionSlug
         : "";
     const region = naqshRegions.find(({ slug }) => slug === regionSlug);
-    if (!story || !storytellerName || !region) return [];
+    if (!story || !region) return [];
 
     return [
       {
         id: entry.id,
-        storytellerName,
+        storytellerName:
+          entry.consentToAttribution && submittedName && submittedName !== "غير موثّق"
+            ? submittedName
+            : "راوٍ غير منسوب",
         story,
         regionSlug: region.slug,
         regionName: region.name,
@@ -180,6 +183,17 @@ router.get("/naqsh/crafts/:slug", async (req, res): Promise<void> => {
   }
 
   res.json(await toPublicCraft(craft));
+});
+
+router.get("/naqsh/admin/crafts", async (req, res): Promise<void> => {
+  const adminId = await requireNaqshAdmin(req, res);
+  if (!adminId) return;
+
+  const crafts = await db
+    .select()
+    .from(naqshCraftsTable)
+    .orderBy(asc(naqshCraftsTable.name));
+  res.json(await Promise.all(crafts.map((craft) => toPublicCraft(craft))));
 });
 
 router.post("/naqsh/crafts", async (req, res): Promise<void> => {

@@ -125,6 +125,24 @@ paths:
                 $ref: "#/components/schemas/NaqshCraft"
         "404":
           description: Craft not found
+  /naqsh/admin/crafts:
+    get:
+      operationId: listNaqshAdminCrafts
+      tags: [naqsh]
+      summary: List all catalog crafts for an administrator
+      security:
+        - ClerkSession: []
+      responses:
+        "200":
+          description: Public and private craft records
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NaqshCraftList"
+        "401":
+          description: Sign-in required
+        "403":
+          description: Administrator permission required
   /naqsh/drafts:
     post:
       operationId: createNaqshDraft
@@ -389,9 +407,13 @@ paths:
               schema:
                 $ref: "#/components/schemas/NaqshTranscriptionOutput"
         "400":
-          description: Unsupported, empty, or oversized audio
+          description: Unsupported or empty audio
         "401":
           description: Sign-in required
+        "413":
+          description: Audio exceeds 25 MB
+        "422":
+          description: Audio duration could not be verified or exceeds two minutes
         "503":
           description: Transcription is not enabled
 components:

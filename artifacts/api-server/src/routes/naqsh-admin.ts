@@ -80,12 +80,12 @@ router.patch(
     const locality = body.data.locality.trim();
 
     if (body.data.action === "approve") {
-      if (!current.consentToPublish || !current.consentToAttribution) {
-        res.status(400).json({ error: "لا يمكن اعتماد المشاركة دون موافقتَي صاحبها." });
+      if (!current.consentToPublish) {
+        res.status(400).json({ error: "لا يمكن اعتماد المشاركة دون موافقة صاحبها على النشر." });
         return;
       }
-      if (!fields.story.trim() || !fields.storytellerName.trim()) {
-        res.status(400).json({ error: "القصة واسم الراوي مطلوبان للاعتماد." });
+      if (!fields.story.trim()) {
+        res.status(400).json({ error: "القصة مطلوبة للاعتماد." });
         return;
       }
       if (!selectedRegionSlug) {
@@ -159,6 +159,8 @@ router.patch(
           ),
         )
         .returning();
+
+      if (!updated) return [undefined];
 
       if (body.data.action === "approve" && craft && region) {
         await tx

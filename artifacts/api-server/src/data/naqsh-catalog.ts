@@ -35,7 +35,7 @@ export const naqshCraftSeeds = [
       "مد الخيوط على النول ونسجها لتكوين القطعة وزخارفها.",
     ],
     methodNote: "قد تختلف الطرق والتسميات بين المناطق والحرفيين.",
-    isUnderDocumentation: true,
+    isUnderDocumentation: false,
     references: [
       { title: "سعوديبيديا — ما السدو؟", url: "https://saudipedia.com/ما-السدو؟" },
       { title: "وكالة الأنباء السعودية — نساء منطقة الجوف يتوارثن حرفة السدو", url: "https://www.spa.gov.sa/w1902862" },
@@ -69,7 +69,7 @@ export const naqshCraftSeeds = [
       "تشكيل المنتج وضم أجزائه وخياطتها وتشطيب الحواف.",
     ],
     methodNote: "تختلف أساليب التشكيل بحسب المنتج والمنطقة.",
-    isUnderDocumentation: true,
+    isUnderDocumentation: false,
     references: [
       { title: "سعوديبيديا — ما صناعة الخوص؟", url: "https://saudipedia.com/ما-صناعة-الخوص؟" },
       {

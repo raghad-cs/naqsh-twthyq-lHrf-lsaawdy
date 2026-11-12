@@ -1,5 +1,10 @@
 import { randomBytes } from "node:crypto";
 import { Buffer } from "node:buffer";
+import { execFile } from "node:child_process";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { promisify } from "node:util";
 import { and, asc, desc, eq, inArray } from "drizzle-orm";
 import { Router, type IRouter } from "express";
 import multer from "multer";
@@ -23,6 +28,8 @@ import {
 const router: IRouter = Router();
 const UNKNOWN = "غير موثّق";
 const MAX_AUDIO_BYTES = 25 * 1024 * 1024;
+const MAX_AUDIO_SECONDS = 120;
+const execFileAsync = promisify(execFile);
 const audioRequestsInFlight = new Set<string>();
 const assistantRequestsInFlight = new Set<string>();
 
@@ -91,6 +98,7 @@ const multerUpload = multer({
       "audio/webm",
       "audio/mp4",
       "audio/m4a",
+      "audio/x-m4a",
       "audio/mpeg",
       "audio/mp3",
       "audio/wav",
@@ -187,6 +195,38 @@ function detectAudioFormat(buffer: Buffer): "wav" | "mp3" | "webm" | "mp4" | "m4
   }
   if (buffer.subarray(4, 8).toString("ascii") === "ftyp") return "mp4";
   return null;
+}
+
+async function readAudioDurationSeconds(
+  buffer: Buffer,
+  format: "wav" | "mp3" | "webm" | "mp4" | "m4a" | "ogg",
+) {
+  const directory = await mkdtemp(join(tmpdir(), "naqsh-audio-"));
+  const extension = format === "mp4" ? "m4a" : format;
+  const filePath = join(directory, `upload.${extension}`);
+  try {
+    await writeFile(filePath, buffer, { mode: 0o600 });
+    const { stdout } = await execFileAsync(
+      process.env.FFPROBE_PATH || "ffprobe",
+      [
+        "-v",
+        "error",
+        "-show_entries",
+        "format=duration",
+        "-of",
+        "default=noprint_wrappers=1:nokey=1",
+        filePath,
+      ],
+      { timeout: 10_000, maxBuffer: 1024 },
+    );
+    const duration = Number(stdout.trim());
+    if (!Number.isFinite(duration) || duration < 0) {
+      throw new Error("AUDIO_DURATION_UNAVAILABLE");
+    }
+    return duration;
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
 }
 
 async function ownedDraft(userId: string, id: string) {
@@ -301,8 +341,8 @@ router.post("/naqsh/drafts/:id/submit", async (req, res): Promise<void> => {
     res.status(400).json({ error: "تعذّر إرسال المشاركة. راجعي البيانات والموافقات." });
     return;
   }
-  if (!consent.data.consentToPublish || !consent.data.consentToAttribution) {
-    res.status(400).json({ error: "يلزم اختيار موافقتَي النشر ونسبة الرواية لإرسالها." });
+  if (!consent.data.consentToPublish) {
+    res.status(400).json({ error: "يلزم الموافقة على النشر بعد الاعتماد لإرسال المشاركة." });
     return;
   }
 
@@ -314,9 +354,7 @@ router.post("/naqsh/drafts/:id/submit", async (req, res): Promise<void> => {
 
   const fields = normalizedNaqshFields(draft.fields);
   const missing: string[] = [];
-  if (!isStoredField(fields.craftName)) missing.push("اسم الحرفة");
   if (!isStoredField(fields.story)) missing.push("القصة");
-  if (!isStoredField(fields.storytellerName)) missing.push("اسم الراوي");
   if (missing.length > 0) {
     res.status(400).json({
       error: `أكملي هذه المعلومات قبل الإرسال: ${missing.join("، ")}.`,
@@ -345,7 +383,7 @@ router.post("/naqsh/drafts/:id/submit", async (req, res): Promise<void> => {
       statusNote: null,
       referenceCode: code,
       consentToPublish: true,
-      consentToAttribution: true,
+      consentToAttribution: consent.data.consentToAttribution,
       submittedAt: new Date(),
       updatedAt: new Date(),
     })
@@ -606,6 +644,17 @@ router.post("/naqsh/transcription", async (req, res): Promise<void> => {
       const format = detectAudioFormat(file.buffer);
       if (!format) {
         res.status(400).json({ error: "تعذّر التعرّف على صيغة الصوت." });
+        return;
+      }
+      let durationSeconds: number;
+      try {
+        durationSeconds = await readAudioDurationSeconds(file.buffer, format);
+      } catch {
+        res.status(422).json({ error: "تعذّر التحقق من مدة الملف. استخدمي تسجيلًا آخر أو تابعي بالكتابة." });
+        return;
+      }
+      if (durationSeconds > MAX_AUDIO_SECONDS) {
+        res.status(422).json({ error: "مدة التسجيل تتجاوز دقيقتين. قصّري الملف قبل المحاولة." });
         return;
       }
 
