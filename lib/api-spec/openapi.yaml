@@ -11,7 +11,7 @@ tags:
   - name: health
     description: Health operations
   - name: naqsh
-    description: Naqsh craft documentation drafts
+    description: Naqsh craft catalog, drafts, submissions, and review
 paths:
   /healthz:
     get:
@@ -26,11 +26,112 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+  /naqsh/me:
+    get:
+      operationId: getNaqshMe
+      tags: [naqsh]
+      summary: Get the signed-in Naqsh user
+      security:
+        - ClerkSession: []
+      responses:
+        "200":
+          description: Signed-in user and application role
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NaqshUser"
+        "401":
+          description: Sign-in required
+  /naqsh/regions:
+    get:
+      operationId: listNaqshRegions
+      tags: [naqsh]
+      summary: List Saudi administrative regions
+      security: []
+      responses:
+        "200":
+          description: Region list
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NaqshRegionList"
+  /naqsh/crafts:
+    get:
+      operationId: listNaqshCrafts
+      tags: [naqsh]
+      summary: List public crafts and approved stories
+      security: []
+      parameters:
+        - name: region
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: search
+          in: query
+          required: false
+          schema:
+            type: string
+            maxLength: 120
+      responses:
+        "200":
+          description: Public craft catalog
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NaqshCraftList"
+    post:
+      operationId: createNaqshCraft
+      tags: [naqsh]
+      summary: Create a craft in the catalog
+      security:
+        - ClerkSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NaqshCraftInput"
+      responses:
+        "201":
+          description: Craft created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NaqshCraft"
+        "401":
+          description: Sign-in required
+        "403":
+          description: Administrator permission required
+  /naqsh/crafts/{slug}:
+    get:
+      operationId: getNaqshCraft
+      tags: [naqsh]
+      summary: Get a public craft and approved stories
+      security: []
+      parameters:
+        - name: slug
+          in: path
+          required: true
+          schema:
+            type: string
+            maxLength: 80
+      responses:
+        "200":
+          description: Public craft detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NaqshCraft"
+        "404":
+          description: Craft not found
   /naqsh/drafts:
     post:
       operationId: createNaqshDraft
       tags: [naqsh]
       summary: Create a documentation draft
+      security:
+        - ClerkSession: []
       requestBody:
         required: true
         content:
@@ -44,13 +145,32 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/NaqshDraft"
+        "401":
+          description: Sign-in required
         "400":
           description: Invalid draft
+    get:
+      operationId: listMyNaqshDrafts
+      tags: [naqsh]
+      summary: List the signed-in user's drafts and submissions
+      security:
+        - ClerkSession: []
+      responses:
+        "200":
+          description: Only the signed-in user's records
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NaqshDraftList"
+        "401":
+          description: Sign-in required
   /naqsh/drafts/{id}:
     get:
       operationId: getNaqshDraft
       tags: [naqsh]
-      summary: Retrieve a documentation draft
+      summary: Retrieve an owned draft or submission
+      security:
+        - ClerkSession: []
       parameters:
         - name: id
           in: path
@@ -60,17 +180,23 @@ paths:
             format: uuid
       responses:
         "200":
-          description: Draft found
+          description: Owned record found
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/NaqshDraft"
         "404":
-          description: Draft not found
-    put:
+          description: Record not found
+        "401":
+          description: Sign-in required
+        "403":
+          description: Record belongs to another user
+    patch:
       operationId: updateNaqshDraft
       tags: [naqsh]
-      summary: Save changes to a documentation draft
+      summary: Save changes to an owned draft
+      security:
+        - ClerkSession: []
       parameters:
         - name: id
           in: path
@@ -95,7 +221,185 @@ paths:
           description: Invalid draft
         "404":
           description: Draft not found
+        "401":
+          description: Sign-in required
+        "403":
+          description: Draft belongs to another user or is no longer editable
+  /naqsh/drafts/{id}/submit:
+    post:
+      operationId: submitNaqshDraft
+      tags: [naqsh]
+      summary: Submit a draft for team review
+      security:
+        - ClerkSession: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NaqshSubmitInput"
+      responses:
+        "200":
+          description: Submission saved as pending review
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NaqshDraft"
+        "400":
+          description: Missing required fields or consent
+        "401":
+          description: Sign-in required
+        "403":
+          description: Draft belongs to another user or cannot be submitted
+  /naqsh/admin/submissions:
+    get:
+      operationId: listNaqshSubmissions
+      tags: [naqsh]
+      summary: List submissions for team review
+      security:
+        - ClerkSession: []
+      parameters:
+        - name: status
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [pending, needs_changes, rejected, approved]
+      responses:
+        "200":
+          description: Moderation queue
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NaqshDraftList"
+        "401":
+          description: Sign-in required
+        "403":
+          description: Administrator permission required
+  /naqsh/admin/submissions/{id}/review:
+    patch:
+      operationId: reviewNaqshSubmission
+      tags: [naqsh]
+      summary: Review or edit a submission
+      security:
+        - ClerkSession: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NaqshReviewInput"
+      responses:
+        "200":
+          description: Updated review result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NaqshDraft"
+        "400":
+          description: Invalid review action
+        "401":
+          description: Sign-in required
+        "403":
+          description: Administrator permission required
+        "404":
+          description: Submission not found
+  /naqsh/assistant/status:
+    get:
+      operationId: getNaqshAssistantStatus
+      tags: [naqsh]
+      summary: Report whether the assistant is configured
+      security: []
+      responses:
+        "200":
+          description: Current service readiness without making a model call
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NaqshServiceStatus"
+  /naqsh/assistant/next-question:
+    post:
+      operationId: getNaqshNextQuestion
+      tags: [naqsh]
+      summary: Extract only user-provided details and ask one follow-up
+      security:
+        - ClerkSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NaqshAssistantInput"
+      responses:
+        "200":
+          description: Extracted fields and one context-aware question
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NaqshAssistantOutput"
+        "401":
+          description: Sign-in required
+        "503":
+          description: Assistant is not enabled
+  /naqsh/transcription/status:
+    get:
+      operationId: getNaqshTranscriptionStatus
+      tags: [naqsh]
+      summary: Report whether transcription is configured
+      security: []
+      responses:
+        "200":
+          description: Current service readiness without processing audio
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NaqshServiceStatus"
+  /naqsh/transcription:
+    post:
+      operationId: transcribeNaqshAudio
+      tags: [naqsh]
+      summary: Transcribe a stopped recording or supported audio file
+      security:
+        - ClerkSession: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/NaqshTranscriptionInput"
+      responses:
+        "200":
+          description: Real transcription for review
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NaqshTranscriptionOutput"
+        "400":
+          description: Unsupported, empty, or oversized audio
+        "401":
+          description: Sign-in required
+        "503":
+          description: Transcription is not enabled
 components:
+  securitySchemes:
+    ClerkSession:
+      type: apiKey
+      in: cookie
+      name: __session
   schemas:
     HealthStatus:
       type: object
@@ -114,6 +418,15 @@ components:
         region:
           type: string
           maxLength: 120
+        adminRegionSlug:
+          type: ["string", "null"]
+          maxLength: 60
+        locality:
+          type: string
+          maxLength: 120
+        knowledgeHolderName:
+          type: string
+          maxLength: 160
         tools:
           type: string
           maxLength: 2000
@@ -123,13 +436,16 @@ components:
         steps:
           type: string
           maxLength: 4000
+        uses:
+          type: string
+          maxLength: 2000
         story:
           type: string
           maxLength: 8000
         storytellerName:
           type: string
           maxLength: 160
-      required: [craftName, region, tools, materials, steps, story, storytellerName]
+      required: [craftName, region, adminRegionSlug, locality, knowledgeHolderName, tools, materials, steps, uses, story, storytellerName]
     NaqshDraftInput:
       type: object
       additionalProperties: false
@@ -156,5 +472,260 @@ components:
         updatedAt:
           type: string
           format: date-time
-      required: [id, originalText, fields, createdAt, updatedAt]
+        submittedAt:
+          type: ["string", "null"]
+          format: date-time
+        status:
+          type: string
+          enum: [draft, pending, needs_changes, rejected, approved]
+        statusNote:
+          type: ["string", "null"]
+        referenceCode:
+          type: ["string", "null"]
+        consentToPublish:
+          type: boolean
+        consentToAttribution:
+          type: boolean
+        craftSlug:
+          type: ["string", "null"]
+      required: [id, originalText, fields, createdAt, updatedAt, submittedAt, status, statusNote, referenceCode, consentToPublish, consentToAttribution, craftSlug]
+    NaqshDraftList:
+      type: array
+      items:
+        $ref: "#/components/schemas/NaqshDraft"
+    NaqshUser:
+      type: object
+      properties:
+        userId:
+          type: string
+        role:
+          type: string
+          enum: [contributor, admin]
+        adminSetupRequired:
+          type: boolean
+      required: [userId, role, adminSetupRequired]
+    NaqshRegion:
+      type: object
+      properties:
+        slug:
+          type: string
+        name:
+          type: string
+        sortOrder:
+          type: integer
+        displayName:
+          type: string
+      required: [slug, name, sortOrder]
+    NaqshRegionList:
+      type: array
+      items:
+        $ref: "#/components/schemas/NaqshRegion"
+    NaqshReference:
+      type: object
+      properties:
+        title:
+          type: string
+        url:
+          type: string
+          format: uri
+      required: [title, url]
+    NaqshStory:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        storytellerName:
+          type: string
+        story:
+          type: string
+        regionSlug:
+          type: string
+        regionName:
+          type: string
+        locality:
+          type: string
+        approvedAt:
+          type: string
+          format: date-time
+      required: [id, storytellerName, story, regionSlug, regionName, locality, approvedAt]
+    NaqshCraft:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        slug:
+          type: string
+        name:
+          type: string
+        cardDescription:
+          type: string
+        summary:
+          type: string
+        image:
+          type: string
+        imageAlt:
+          type: string
+        materials:
+          type: array
+          items:
+            type: string
+        tools:
+          type: array
+          items:
+            type: string
+        uses:
+          type: array
+          items:
+            type: string
+        steps:
+          type: array
+          items:
+            type: string
+        methodNote:
+          type: string
+        isUnderDocumentation:
+          type: boolean
+        regions:
+          type: array
+          items:
+            $ref: "#/components/schemas/NaqshRegion"
+        references:
+          type: array
+          items:
+            $ref: "#/components/schemas/NaqshReference"
+        stories:
+          type: array
+          items:
+            $ref: "#/components/schemas/NaqshStory"
+      required: [id, slug, name, cardDescription, summary, image, imageAlt, materials, tools, uses, steps, methodNote, isUnderDocumentation, regions, references, stories]
+    NaqshCraftList:
+      type: array
+      items:
+        $ref: "#/components/schemas/NaqshCraft"
+    NaqshCraftInput:
+      type: object
+      additionalProperties: false
+      properties:
+        name:
+          type: string
+          minLength: 2
+          maxLength: 160
+        cardDescription:
+          type: string
+          maxLength: 500
+        summary:
+          type: string
+          maxLength: 4000
+        materials:
+          type: array
+          items:
+            type: string
+            maxLength: 200
+        tools:
+          type: array
+          items:
+            type: string
+            maxLength: 200
+        uses:
+          type: array
+          items:
+            type: string
+            maxLength: 200
+        steps:
+          type: array
+          items:
+            type: string
+            maxLength: 500
+        methodNote:
+          type: string
+          maxLength: 500
+        regionSlugs:
+          type: array
+          items:
+            type: string
+      required: [name, cardDescription, summary, materials, tools, uses, steps, methodNote, regionSlugs]
+    NaqshSubmitInput:
+      type: object
+      additionalProperties: false
+      properties:
+        consentToPublish:
+          type: boolean
+        consentToAttribution:
+          type: boolean
+      required: [consentToPublish, consentToAttribution]
+    NaqshReviewInput:
+      type: object
+      additionalProperties: false
+      properties:
+        action:
+          type: string
+          enum: [approve, request_changes, reject]
+        note:
+          type: string
+          maxLength: 2000
+        craftSlug:
+          type: string
+          maxLength: 80
+        adminRegionSlug:
+          type: string
+          maxLength: 60
+        locality:
+          type: string
+          maxLength: 120
+        fields:
+          $ref: "#/components/schemas/NaqshDraftFields"
+      required: [action, note, craftSlug, adminRegionSlug, locality, fields]
+    NaqshServiceStatus:
+      type: object
+      properties:
+        enabled:
+          type: boolean
+        status:
+          type: string
+          enum: [approval_required, configuration_missing, ready]
+        message:
+          type: string
+      required: [enabled, status, message]
+    NaqshAssistantInput:
+      type: object
+      additionalProperties: false
+      properties:
+        draftId:
+          type: string
+          format: uuid
+        currentQuestionKey:
+          type: ["string", "null"]
+        answer:
+          type: string
+          maxLength: 4000
+        unknown:
+          type: boolean
+      required: [draftId, currentQuestionKey, answer, unknown]
+    NaqshAssistantOutput:
+      type: object
+      properties:
+        fields:
+          $ref: "#/components/schemas/NaqshDraftFields"
+        questionKey:
+          type: ["string", "null"]
+        question:
+          type: ["string", "null"]
+        finished:
+          type: boolean
+      required: [fields, questionKey, question, finished]
+    NaqshTranscriptionInput:
+      type: object
+      properties:
+        audio:
+          type: string
+          format: binary
+      required: [audio]
+    NaqshTranscriptionOutput:
+      type: object
+      properties:
+        text:
+          type: string
+      required: [text]
 

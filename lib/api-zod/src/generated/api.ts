@@ -18,6 +18,194 @@ export const HealthCheckResponse = zod.object({
 
 
 /**
+ * @summary Get the signed-in Naqsh user
+ */
+export const GetNaqshMeResponse = zod.object({
+  "userId": zod.string(),
+  "role": zod.enum(['contributor', 'admin']),
+  "adminSetupRequired": zod.boolean()
+})
+
+
+/**
+ * @summary List Saudi administrative regions
+ */
+export const ListNaqshRegionsResponseItem = zod.object({
+  "slug": zod.string(),
+  "name": zod.string(),
+  "sortOrder": zod.number().int(),
+  "displayName": zod.string().optional()
+})
+export const ListNaqshRegionsResponse = zod.array(ListNaqshRegionsResponseItem)
+
+
+/**
+ * @summary List public crafts and approved stories
+ */
+export const listNaqshCraftsQuerySearchMax = 120;
+
+
+
+export const ListNaqshCraftsQueryParams = zod.object({
+  "region": zod.coerce.string().optional(),
+  "search": zod.coerce.string().max(listNaqshCraftsQuerySearchMax).optional()
+})
+
+export const ListNaqshCraftsResponseItem = zod.object({
+  "id": zod.string().uuid(),
+  "slug": zod.string(),
+  "name": zod.string(),
+  "cardDescription": zod.string(),
+  "summary": zod.string(),
+  "image": zod.string(),
+  "imageAlt": zod.string(),
+  "materials": zod.array(zod.string()),
+  "tools": zod.array(zod.string()),
+  "uses": zod.array(zod.string()),
+  "steps": zod.array(zod.string()),
+  "methodNote": zod.string(),
+  "isUnderDocumentation": zod.boolean(),
+  "regions": zod.array(zod.object({
+  "slug": zod.string(),
+  "name": zod.string(),
+  "sortOrder": zod.number().int(),
+  "displayName": zod.string().optional()
+})),
+  "references": zod.array(zod.object({
+  "title": zod.string(),
+  "url": zod.string().url()
+})),
+  "stories": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "storytellerName": zod.string(),
+  "story": zod.string(),
+  "regionSlug": zod.string(),
+  "regionName": zod.string(),
+  "locality": zod.string(),
+  "approvedAt": zod.coerce.date()
+}))
+})
+export const ListNaqshCraftsResponse = zod.array(ListNaqshCraftsResponseItem)
+
+
+/**
+ * @summary Create a craft in the catalog
+ */
+export const createNaqshCraftBodyNameMin = 2;
+export const createNaqshCraftBodyNameMax = 160;
+
+export const createNaqshCraftBodyCardDescriptionMax = 500;
+
+export const createNaqshCraftBodySummaryMax = 4000;
+
+export const createNaqshCraftBodyMaterialsItemMax = 200;
+
+export const createNaqshCraftBodyToolsItemMax = 200;
+
+export const createNaqshCraftBodyUsesItemMax = 200;
+
+export const createNaqshCraftBodyStepsItemMax = 500;
+
+export const createNaqshCraftBodyMethodNoteMax = 500;
+
+
+
+export const CreateNaqshCraftBody = zod.object({
+  "name": zod.string().min(createNaqshCraftBodyNameMin).max(createNaqshCraftBodyNameMax),
+  "cardDescription": zod.string().max(createNaqshCraftBodyCardDescriptionMax),
+  "summary": zod.string().max(createNaqshCraftBodySummaryMax),
+  "materials": zod.array(zod.string().max(createNaqshCraftBodyMaterialsItemMax)),
+  "tools": zod.array(zod.string().max(createNaqshCraftBodyToolsItemMax)),
+  "uses": zod.array(zod.string().max(createNaqshCraftBodyUsesItemMax)),
+  "steps": zod.array(zod.string().max(createNaqshCraftBodyStepsItemMax)),
+  "methodNote": zod.string().max(createNaqshCraftBodyMethodNoteMax),
+  "regionSlugs": zod.array(zod.string())
+})
+
+export const CreateNaqshCraftResponse = zod.object({
+  "id": zod.string().uuid(),
+  "slug": zod.string(),
+  "name": zod.string(),
+  "cardDescription": zod.string(),
+  "summary": zod.string(),
+  "image": zod.string(),
+  "imageAlt": zod.string(),
+  "materials": zod.array(zod.string()),
+  "tools": zod.array(zod.string()),
+  "uses": zod.array(zod.string()),
+  "steps": zod.array(zod.string()),
+  "methodNote": zod.string(),
+  "isUnderDocumentation": zod.boolean(),
+  "regions": zod.array(zod.object({
+  "slug": zod.string(),
+  "name": zod.string(),
+  "sortOrder": zod.number().int(),
+  "displayName": zod.string().optional()
+})),
+  "references": zod.array(zod.object({
+  "title": zod.string(),
+  "url": zod.string().url()
+})),
+  "stories": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "storytellerName": zod.string(),
+  "story": zod.string(),
+  "regionSlug": zod.string(),
+  "regionName": zod.string(),
+  "locality": zod.string(),
+  "approvedAt": zod.coerce.date()
+}))
+})
+
+
+/**
+ * @summary Get a public craft and approved stories
+ */
+export const getNaqshCraftPathSlugMax = 80;
+
+
+
+export const GetNaqshCraftParams = zod.object({
+  "slug": zod.coerce.string().max(getNaqshCraftPathSlugMax)
+})
+
+export const GetNaqshCraftResponse = zod.object({
+  "id": zod.string().uuid(),
+  "slug": zod.string(),
+  "name": zod.string(),
+  "cardDescription": zod.string(),
+  "summary": zod.string(),
+  "image": zod.string(),
+  "imageAlt": zod.string(),
+  "materials": zod.array(zod.string()),
+  "tools": zod.array(zod.string()),
+  "uses": zod.array(zod.string()),
+  "steps": zod.array(zod.string()),
+  "methodNote": zod.string(),
+  "isUnderDocumentation": zod.boolean(),
+  "regions": zod.array(zod.object({
+  "slug": zod.string(),
+  "name": zod.string(),
+  "sortOrder": zod.number().int(),
+  "displayName": zod.string().optional()
+})),
+  "references": zod.array(zod.object({
+  "title": zod.string(),
+  "url": zod.string().url()
+})),
+  "stories": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "storytellerName": zod.string(),
+  "story": zod.string(),
+  "regionSlug": zod.string(),
+  "regionName": zod.string(),
+  "locality": zod.string(),
+  "approvedAt": zod.coerce.date()
+}))
+})
+
+
+/**
  * @summary Create a documentation draft
  */
 export const createNaqshDraftBodyOriginalTextMax = 12000;
@@ -26,11 +214,19 @@ export const createNaqshDraftBodyFieldsCraftNameMax = 160;
 
 export const createNaqshDraftBodyFieldsRegionMax = 120;
 
+export const createNaqshDraftBodyFieldsAdminRegionSlugMax = 60;
+
+export const createNaqshDraftBodyFieldsLocalityMax = 120;
+
+export const createNaqshDraftBodyFieldsKnowledgeHolderNameMax = 160;
+
 export const createNaqshDraftBodyFieldsToolsMax = 2000;
 
 export const createNaqshDraftBodyFieldsMaterialsMax = 2000;
 
 export const createNaqshDraftBodyFieldsStepsMax = 4000;
+
+export const createNaqshDraftBodyFieldsUsesMax = 2000;
 
 export const createNaqshDraftBodyFieldsStoryMax = 8000;
 
@@ -43,9 +239,13 @@ export const CreateNaqshDraftBody = zod.object({
   "fields": zod.object({
   "craftName": zod.string().max(createNaqshDraftBodyFieldsCraftNameMax),
   "region": zod.string().max(createNaqshDraftBodyFieldsRegionMax),
+  "adminRegionSlug": zod.string().max(createNaqshDraftBodyFieldsAdminRegionSlugMax).nullable(),
+  "locality": zod.string().max(createNaqshDraftBodyFieldsLocalityMax),
+  "knowledgeHolderName": zod.string().max(createNaqshDraftBodyFieldsKnowledgeHolderNameMax),
   "tools": zod.string().max(createNaqshDraftBodyFieldsToolsMax),
   "materials": zod.string().max(createNaqshDraftBodyFieldsMaterialsMax),
   "steps": zod.string().max(createNaqshDraftBodyFieldsStepsMax),
+  "uses": zod.string().max(createNaqshDraftBodyFieldsUsesMax),
   "story": zod.string().max(createNaqshDraftBodyFieldsStoryMax),
   "storytellerName": zod.string().max(createNaqshDraftBodyFieldsStorytellerNameMax)
 })
@@ -55,11 +255,19 @@ export const createNaqshDraftResponseFieldsCraftNameMax = 160;
 
 export const createNaqshDraftResponseFieldsRegionMax = 120;
 
+export const createNaqshDraftResponseFieldsAdminRegionSlugMax = 60;
+
+export const createNaqshDraftResponseFieldsLocalityMax = 120;
+
+export const createNaqshDraftResponseFieldsKnowledgeHolderNameMax = 160;
+
 export const createNaqshDraftResponseFieldsToolsMax = 2000;
 
 export const createNaqshDraftResponseFieldsMaterialsMax = 2000;
 
 export const createNaqshDraftResponseFieldsStepsMax = 4000;
+
+export const createNaqshDraftResponseFieldsUsesMax = 2000;
 
 export const createNaqshDraftResponseFieldsStoryMax = 8000;
 
@@ -73,19 +281,86 @@ export const CreateNaqshDraftResponse = zod.object({
   "fields": zod.object({
   "craftName": zod.string().max(createNaqshDraftResponseFieldsCraftNameMax),
   "region": zod.string().max(createNaqshDraftResponseFieldsRegionMax),
+  "adminRegionSlug": zod.string().max(createNaqshDraftResponseFieldsAdminRegionSlugMax).nullable(),
+  "locality": zod.string().max(createNaqshDraftResponseFieldsLocalityMax),
+  "knowledgeHolderName": zod.string().max(createNaqshDraftResponseFieldsKnowledgeHolderNameMax),
   "tools": zod.string().max(createNaqshDraftResponseFieldsToolsMax),
   "materials": zod.string().max(createNaqshDraftResponseFieldsMaterialsMax),
   "steps": zod.string().max(createNaqshDraftResponseFieldsStepsMax),
+  "uses": zod.string().max(createNaqshDraftResponseFieldsUsesMax),
   "story": zod.string().max(createNaqshDraftResponseFieldsStoryMax),
   "storytellerName": zod.string().max(createNaqshDraftResponseFieldsStorytellerNameMax)
 }),
   "createdAt": zod.coerce.date(),
-  "updatedAt": zod.coerce.date()
+  "updatedAt": zod.coerce.date(),
+  "submittedAt": zod.coerce.date().nullable(),
+  "status": zod.enum(['draft', 'pending', 'needs_changes', 'rejected', 'approved']),
+  "statusNote": zod.string().nullable(),
+  "referenceCode": zod.string().nullable(),
+  "consentToPublish": zod.boolean(),
+  "consentToAttribution": zod.boolean(),
+  "craftSlug": zod.string().nullable()
 })
 
 
 /**
- * @summary Retrieve a documentation draft
+ * @summary List the signed-in user's drafts and submissions
+ */
+export const listMyNaqshDraftsResponseFieldsCraftNameMax = 160;
+
+export const listMyNaqshDraftsResponseFieldsRegionMax = 120;
+
+export const listMyNaqshDraftsResponseFieldsAdminRegionSlugMax = 60;
+
+export const listMyNaqshDraftsResponseFieldsLocalityMax = 120;
+
+export const listMyNaqshDraftsResponseFieldsKnowledgeHolderNameMax = 160;
+
+export const listMyNaqshDraftsResponseFieldsToolsMax = 2000;
+
+export const listMyNaqshDraftsResponseFieldsMaterialsMax = 2000;
+
+export const listMyNaqshDraftsResponseFieldsStepsMax = 4000;
+
+export const listMyNaqshDraftsResponseFieldsUsesMax = 2000;
+
+export const listMyNaqshDraftsResponseFieldsStoryMax = 8000;
+
+export const listMyNaqshDraftsResponseFieldsStorytellerNameMax = 160;
+
+
+
+export const ListMyNaqshDraftsResponseItem = zod.object({
+  "id": zod.string().uuid(),
+  "originalText": zod.string(),
+  "fields": zod.object({
+  "craftName": zod.string().max(listMyNaqshDraftsResponseFieldsCraftNameMax),
+  "region": zod.string().max(listMyNaqshDraftsResponseFieldsRegionMax),
+  "adminRegionSlug": zod.string().max(listMyNaqshDraftsResponseFieldsAdminRegionSlugMax).nullable(),
+  "locality": zod.string().max(listMyNaqshDraftsResponseFieldsLocalityMax),
+  "knowledgeHolderName": zod.string().max(listMyNaqshDraftsResponseFieldsKnowledgeHolderNameMax),
+  "tools": zod.string().max(listMyNaqshDraftsResponseFieldsToolsMax),
+  "materials": zod.string().max(listMyNaqshDraftsResponseFieldsMaterialsMax),
+  "steps": zod.string().max(listMyNaqshDraftsResponseFieldsStepsMax),
+  "uses": zod.string().max(listMyNaqshDraftsResponseFieldsUsesMax),
+  "story": zod.string().max(listMyNaqshDraftsResponseFieldsStoryMax),
+  "storytellerName": zod.string().max(listMyNaqshDraftsResponseFieldsStorytellerNameMax)
+}),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date(),
+  "submittedAt": zod.coerce.date().nullable(),
+  "status": zod.enum(['draft', 'pending', 'needs_changes', 'rejected', 'approved']),
+  "statusNote": zod.string().nullable(),
+  "referenceCode": zod.string().nullable(),
+  "consentToPublish": zod.boolean(),
+  "consentToAttribution": zod.boolean(),
+  "craftSlug": zod.string().nullable()
+})
+export const ListMyNaqshDraftsResponse = zod.array(ListMyNaqshDraftsResponseItem)
+
+
+/**
+ * @summary Retrieve an owned draft or submission
  */
 export const GetNaqshDraftParams = zod.object({
   "id": zod.coerce.string().uuid()
@@ -95,11 +370,19 @@ export const getNaqshDraftResponseFieldsCraftNameMax = 160;
 
 export const getNaqshDraftResponseFieldsRegionMax = 120;
 
+export const getNaqshDraftResponseFieldsAdminRegionSlugMax = 60;
+
+export const getNaqshDraftResponseFieldsLocalityMax = 120;
+
+export const getNaqshDraftResponseFieldsKnowledgeHolderNameMax = 160;
+
 export const getNaqshDraftResponseFieldsToolsMax = 2000;
 
 export const getNaqshDraftResponseFieldsMaterialsMax = 2000;
 
 export const getNaqshDraftResponseFieldsStepsMax = 4000;
+
+export const getNaqshDraftResponseFieldsUsesMax = 2000;
 
 export const getNaqshDraftResponseFieldsStoryMax = 8000;
 
@@ -113,19 +396,30 @@ export const GetNaqshDraftResponse = zod.object({
   "fields": zod.object({
   "craftName": zod.string().max(getNaqshDraftResponseFieldsCraftNameMax),
   "region": zod.string().max(getNaqshDraftResponseFieldsRegionMax),
+  "adminRegionSlug": zod.string().max(getNaqshDraftResponseFieldsAdminRegionSlugMax).nullable(),
+  "locality": zod.string().max(getNaqshDraftResponseFieldsLocalityMax),
+  "knowledgeHolderName": zod.string().max(getNaqshDraftResponseFieldsKnowledgeHolderNameMax),
   "tools": zod.string().max(getNaqshDraftResponseFieldsToolsMax),
   "materials": zod.string().max(getNaqshDraftResponseFieldsMaterialsMax),
   "steps": zod.string().max(getNaqshDraftResponseFieldsStepsMax),
+  "uses": zod.string().max(getNaqshDraftResponseFieldsUsesMax),
   "story": zod.string().max(getNaqshDraftResponseFieldsStoryMax),
   "storytellerName": zod.string().max(getNaqshDraftResponseFieldsStorytellerNameMax)
 }),
   "createdAt": zod.coerce.date(),
-  "updatedAt": zod.coerce.date()
+  "updatedAt": zod.coerce.date(),
+  "submittedAt": zod.coerce.date().nullable(),
+  "status": zod.enum(['draft', 'pending', 'needs_changes', 'rejected', 'approved']),
+  "statusNote": zod.string().nullable(),
+  "referenceCode": zod.string().nullable(),
+  "consentToPublish": zod.boolean(),
+  "consentToAttribution": zod.boolean(),
+  "craftSlug": zod.string().nullable()
 })
 
 
 /**
- * @summary Save changes to a documentation draft
+ * @summary Save changes to an owned draft
  */
 export const UpdateNaqshDraftParams = zod.object({
   "id": zod.coerce.string().uuid()
@@ -137,11 +431,19 @@ export const updateNaqshDraftBodyFieldsCraftNameMax = 160;
 
 export const updateNaqshDraftBodyFieldsRegionMax = 120;
 
+export const updateNaqshDraftBodyFieldsAdminRegionSlugMax = 60;
+
+export const updateNaqshDraftBodyFieldsLocalityMax = 120;
+
+export const updateNaqshDraftBodyFieldsKnowledgeHolderNameMax = 160;
+
 export const updateNaqshDraftBodyFieldsToolsMax = 2000;
 
 export const updateNaqshDraftBodyFieldsMaterialsMax = 2000;
 
 export const updateNaqshDraftBodyFieldsStepsMax = 4000;
+
+export const updateNaqshDraftBodyFieldsUsesMax = 2000;
 
 export const updateNaqshDraftBodyFieldsStoryMax = 8000;
 
@@ -154,9 +456,13 @@ export const UpdateNaqshDraftBody = zod.object({
   "fields": zod.object({
   "craftName": zod.string().max(updateNaqshDraftBodyFieldsCraftNameMax),
   "region": zod.string().max(updateNaqshDraftBodyFieldsRegionMax),
+  "adminRegionSlug": zod.string().max(updateNaqshDraftBodyFieldsAdminRegionSlugMax).nullable(),
+  "locality": zod.string().max(updateNaqshDraftBodyFieldsLocalityMax),
+  "knowledgeHolderName": zod.string().max(updateNaqshDraftBodyFieldsKnowledgeHolderNameMax),
   "tools": zod.string().max(updateNaqshDraftBodyFieldsToolsMax),
   "materials": zod.string().max(updateNaqshDraftBodyFieldsMaterialsMax),
   "steps": zod.string().max(updateNaqshDraftBodyFieldsStepsMax),
+  "uses": zod.string().max(updateNaqshDraftBodyFieldsUsesMax),
   "story": zod.string().max(updateNaqshDraftBodyFieldsStoryMax),
   "storytellerName": zod.string().max(updateNaqshDraftBodyFieldsStorytellerNameMax)
 })
@@ -166,11 +472,19 @@ export const updateNaqshDraftResponseFieldsCraftNameMax = 160;
 
 export const updateNaqshDraftResponseFieldsRegionMax = 120;
 
+export const updateNaqshDraftResponseFieldsAdminRegionSlugMax = 60;
+
+export const updateNaqshDraftResponseFieldsLocalityMax = 120;
+
+export const updateNaqshDraftResponseFieldsKnowledgeHolderNameMax = 160;
+
 export const updateNaqshDraftResponseFieldsToolsMax = 2000;
 
 export const updateNaqshDraftResponseFieldsMaterialsMax = 2000;
 
 export const updateNaqshDraftResponseFieldsStepsMax = 4000;
+
+export const updateNaqshDraftResponseFieldsUsesMax = 2000;
 
 export const updateNaqshDraftResponseFieldsStoryMax = 8000;
 
@@ -184,14 +498,351 @@ export const UpdateNaqshDraftResponse = zod.object({
   "fields": zod.object({
   "craftName": zod.string().max(updateNaqshDraftResponseFieldsCraftNameMax),
   "region": zod.string().max(updateNaqshDraftResponseFieldsRegionMax),
+  "adminRegionSlug": zod.string().max(updateNaqshDraftResponseFieldsAdminRegionSlugMax).nullable(),
+  "locality": zod.string().max(updateNaqshDraftResponseFieldsLocalityMax),
+  "knowledgeHolderName": zod.string().max(updateNaqshDraftResponseFieldsKnowledgeHolderNameMax),
   "tools": zod.string().max(updateNaqshDraftResponseFieldsToolsMax),
   "materials": zod.string().max(updateNaqshDraftResponseFieldsMaterialsMax),
   "steps": zod.string().max(updateNaqshDraftResponseFieldsStepsMax),
+  "uses": zod.string().max(updateNaqshDraftResponseFieldsUsesMax),
   "story": zod.string().max(updateNaqshDraftResponseFieldsStoryMax),
   "storytellerName": zod.string().max(updateNaqshDraftResponseFieldsStorytellerNameMax)
 }),
   "createdAt": zod.coerce.date(),
-  "updatedAt": zod.coerce.date()
+  "updatedAt": zod.coerce.date(),
+  "submittedAt": zod.coerce.date().nullable(),
+  "status": zod.enum(['draft', 'pending', 'needs_changes', 'rejected', 'approved']),
+  "statusNote": zod.string().nullable(),
+  "referenceCode": zod.string().nullable(),
+  "consentToPublish": zod.boolean(),
+  "consentToAttribution": zod.boolean(),
+  "craftSlug": zod.string().nullable()
+})
+
+
+/**
+ * @summary Submit a draft for team review
+ */
+export const SubmitNaqshDraftParams = zod.object({
+  "id": zod.coerce.string().uuid()
+})
+
+export const SubmitNaqshDraftBody = zod.object({
+  "consentToPublish": zod.boolean(),
+  "consentToAttribution": zod.boolean()
+})
+
+export const submitNaqshDraftResponseFieldsCraftNameMax = 160;
+
+export const submitNaqshDraftResponseFieldsRegionMax = 120;
+
+export const submitNaqshDraftResponseFieldsAdminRegionSlugMax = 60;
+
+export const submitNaqshDraftResponseFieldsLocalityMax = 120;
+
+export const submitNaqshDraftResponseFieldsKnowledgeHolderNameMax = 160;
+
+export const submitNaqshDraftResponseFieldsToolsMax = 2000;
+
+export const submitNaqshDraftResponseFieldsMaterialsMax = 2000;
+
+export const submitNaqshDraftResponseFieldsStepsMax = 4000;
+
+export const submitNaqshDraftResponseFieldsUsesMax = 2000;
+
+export const submitNaqshDraftResponseFieldsStoryMax = 8000;
+
+export const submitNaqshDraftResponseFieldsStorytellerNameMax = 160;
+
+
+
+export const SubmitNaqshDraftResponse = zod.object({
+  "id": zod.string().uuid(),
+  "originalText": zod.string(),
+  "fields": zod.object({
+  "craftName": zod.string().max(submitNaqshDraftResponseFieldsCraftNameMax),
+  "region": zod.string().max(submitNaqshDraftResponseFieldsRegionMax),
+  "adminRegionSlug": zod.string().max(submitNaqshDraftResponseFieldsAdminRegionSlugMax).nullable(),
+  "locality": zod.string().max(submitNaqshDraftResponseFieldsLocalityMax),
+  "knowledgeHolderName": zod.string().max(submitNaqshDraftResponseFieldsKnowledgeHolderNameMax),
+  "tools": zod.string().max(submitNaqshDraftResponseFieldsToolsMax),
+  "materials": zod.string().max(submitNaqshDraftResponseFieldsMaterialsMax),
+  "steps": zod.string().max(submitNaqshDraftResponseFieldsStepsMax),
+  "uses": zod.string().max(submitNaqshDraftResponseFieldsUsesMax),
+  "story": zod.string().max(submitNaqshDraftResponseFieldsStoryMax),
+  "storytellerName": zod.string().max(submitNaqshDraftResponseFieldsStorytellerNameMax)
+}),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date(),
+  "submittedAt": zod.coerce.date().nullable(),
+  "status": zod.enum(['draft', 'pending', 'needs_changes', 'rejected', 'approved']),
+  "statusNote": zod.string().nullable(),
+  "referenceCode": zod.string().nullable(),
+  "consentToPublish": zod.boolean(),
+  "consentToAttribution": zod.boolean(),
+  "craftSlug": zod.string().nullable()
+})
+
+
+/**
+ * @summary List submissions for team review
+ */
+export const ListNaqshSubmissionsQueryParams = zod.object({
+  "status": zod.enum(['pending', 'needs_changes', 'rejected', 'approved']).optional()
+})
+
+export const listNaqshSubmissionsResponseFieldsCraftNameMax = 160;
+
+export const listNaqshSubmissionsResponseFieldsRegionMax = 120;
+
+export const listNaqshSubmissionsResponseFieldsAdminRegionSlugMax = 60;
+
+export const listNaqshSubmissionsResponseFieldsLocalityMax = 120;
+
+export const listNaqshSubmissionsResponseFieldsKnowledgeHolderNameMax = 160;
+
+export const listNaqshSubmissionsResponseFieldsToolsMax = 2000;
+
+export const listNaqshSubmissionsResponseFieldsMaterialsMax = 2000;
+
+export const listNaqshSubmissionsResponseFieldsStepsMax = 4000;
+
+export const listNaqshSubmissionsResponseFieldsUsesMax = 2000;
+
+export const listNaqshSubmissionsResponseFieldsStoryMax = 8000;
+
+export const listNaqshSubmissionsResponseFieldsStorytellerNameMax = 160;
+
+
+
+export const ListNaqshSubmissionsResponseItem = zod.object({
+  "id": zod.string().uuid(),
+  "originalText": zod.string(),
+  "fields": zod.object({
+  "craftName": zod.string().max(listNaqshSubmissionsResponseFieldsCraftNameMax),
+  "region": zod.string().max(listNaqshSubmissionsResponseFieldsRegionMax),
+  "adminRegionSlug": zod.string().max(listNaqshSubmissionsResponseFieldsAdminRegionSlugMax).nullable(),
+  "locality": zod.string().max(listNaqshSubmissionsResponseFieldsLocalityMax),
+  "knowledgeHolderName": zod.string().max(listNaqshSubmissionsResponseFieldsKnowledgeHolderNameMax),
+  "tools": zod.string().max(listNaqshSubmissionsResponseFieldsToolsMax),
+  "materials": zod.string().max(listNaqshSubmissionsResponseFieldsMaterialsMax),
+  "steps": zod.string().max(listNaqshSubmissionsResponseFieldsStepsMax),
+  "uses": zod.string().max(listNaqshSubmissionsResponseFieldsUsesMax),
+  "story": zod.string().max(listNaqshSubmissionsResponseFieldsStoryMax),
+  "storytellerName": zod.string().max(listNaqshSubmissionsResponseFieldsStorytellerNameMax)
+}),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date(),
+  "submittedAt": zod.coerce.date().nullable(),
+  "status": zod.enum(['draft', 'pending', 'needs_changes', 'rejected', 'approved']),
+  "statusNote": zod.string().nullable(),
+  "referenceCode": zod.string().nullable(),
+  "consentToPublish": zod.boolean(),
+  "consentToAttribution": zod.boolean(),
+  "craftSlug": zod.string().nullable()
+})
+export const ListNaqshSubmissionsResponse = zod.array(ListNaqshSubmissionsResponseItem)
+
+
+/**
+ * @summary Review or edit a submission
+ */
+export const ReviewNaqshSubmissionParams = zod.object({
+  "id": zod.coerce.string().uuid()
+})
+
+export const reviewNaqshSubmissionBodyNoteMax = 2000;
+
+export const reviewNaqshSubmissionBodyCraftSlugMax = 80;
+
+export const reviewNaqshSubmissionBodyAdminRegionSlugMax = 60;
+
+export const reviewNaqshSubmissionBodyLocalityMax = 120;
+
+export const reviewNaqshSubmissionBodyFieldsCraftNameMax = 160;
+
+export const reviewNaqshSubmissionBodyFieldsRegionMax = 120;
+
+export const reviewNaqshSubmissionBodyFieldsAdminRegionSlugMax = 60;
+
+export const reviewNaqshSubmissionBodyFieldsLocalityMax = 120;
+
+export const reviewNaqshSubmissionBodyFieldsKnowledgeHolderNameMax = 160;
+
+export const reviewNaqshSubmissionBodyFieldsToolsMax = 2000;
+
+export const reviewNaqshSubmissionBodyFieldsMaterialsMax = 2000;
+
+export const reviewNaqshSubmissionBodyFieldsStepsMax = 4000;
+
+export const reviewNaqshSubmissionBodyFieldsUsesMax = 2000;
+
+export const reviewNaqshSubmissionBodyFieldsStoryMax = 8000;
+
+export const reviewNaqshSubmissionBodyFieldsStorytellerNameMax = 160;
+
+
+
+export const ReviewNaqshSubmissionBody = zod.object({
+  "action": zod.enum(['approve', 'request_changes', 'reject']),
+  "note": zod.string().max(reviewNaqshSubmissionBodyNoteMax),
+  "craftSlug": zod.string().max(reviewNaqshSubmissionBodyCraftSlugMax),
+  "adminRegionSlug": zod.string().max(reviewNaqshSubmissionBodyAdminRegionSlugMax),
+  "locality": zod.string().max(reviewNaqshSubmissionBodyLocalityMax),
+  "fields": zod.object({
+  "craftName": zod.string().max(reviewNaqshSubmissionBodyFieldsCraftNameMax),
+  "region": zod.string().max(reviewNaqshSubmissionBodyFieldsRegionMax),
+  "adminRegionSlug": zod.string().max(reviewNaqshSubmissionBodyFieldsAdminRegionSlugMax).nullable(),
+  "locality": zod.string().max(reviewNaqshSubmissionBodyFieldsLocalityMax),
+  "knowledgeHolderName": zod.string().max(reviewNaqshSubmissionBodyFieldsKnowledgeHolderNameMax),
+  "tools": zod.string().max(reviewNaqshSubmissionBodyFieldsToolsMax),
+  "materials": zod.string().max(reviewNaqshSubmissionBodyFieldsMaterialsMax),
+  "steps": zod.string().max(reviewNaqshSubmissionBodyFieldsStepsMax),
+  "uses": zod.string().max(reviewNaqshSubmissionBodyFieldsUsesMax),
+  "story": zod.string().max(reviewNaqshSubmissionBodyFieldsStoryMax),
+  "storytellerName": zod.string().max(reviewNaqshSubmissionBodyFieldsStorytellerNameMax)
+})
+})
+
+export const reviewNaqshSubmissionResponseFieldsCraftNameMax = 160;
+
+export const reviewNaqshSubmissionResponseFieldsRegionMax = 120;
+
+export const reviewNaqshSubmissionResponseFieldsAdminRegionSlugMax = 60;
+
+export const reviewNaqshSubmissionResponseFieldsLocalityMax = 120;
+
+export const reviewNaqshSubmissionResponseFieldsKnowledgeHolderNameMax = 160;
+
+export const reviewNaqshSubmissionResponseFieldsToolsMax = 2000;
+
+export const reviewNaqshSubmissionResponseFieldsMaterialsMax = 2000;
+
+export const reviewNaqshSubmissionResponseFieldsStepsMax = 4000;
+
+export const reviewNaqshSubmissionResponseFieldsUsesMax = 2000;
+
+export const reviewNaqshSubmissionResponseFieldsStoryMax = 8000;
+
+export const reviewNaqshSubmissionResponseFieldsStorytellerNameMax = 160;
+
+
+
+export const ReviewNaqshSubmissionResponse = zod.object({
+  "id": zod.string().uuid(),
+  "originalText": zod.string(),
+  "fields": zod.object({
+  "craftName": zod.string().max(reviewNaqshSubmissionResponseFieldsCraftNameMax),
+  "region": zod.string().max(reviewNaqshSubmissionResponseFieldsRegionMax),
+  "adminRegionSlug": zod.string().max(reviewNaqshSubmissionResponseFieldsAdminRegionSlugMax).nullable(),
+  "locality": zod.string().max(reviewNaqshSubmissionResponseFieldsLocalityMax),
+  "knowledgeHolderName": zod.string().max(reviewNaqshSubmissionResponseFieldsKnowledgeHolderNameMax),
+  "tools": zod.string().max(reviewNaqshSubmissionResponseFieldsToolsMax),
+  "materials": zod.string().max(reviewNaqshSubmissionResponseFieldsMaterialsMax),
+  "steps": zod.string().max(reviewNaqshSubmissionResponseFieldsStepsMax),
+  "uses": zod.string().max(reviewNaqshSubmissionResponseFieldsUsesMax),
+  "story": zod.string().max(reviewNaqshSubmissionResponseFieldsStoryMax),
+  "storytellerName": zod.string().max(reviewNaqshSubmissionResponseFieldsStorytellerNameMax)
+}),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date(),
+  "submittedAt": zod.coerce.date().nullable(),
+  "status": zod.enum(['draft', 'pending', 'needs_changes', 'rejected', 'approved']),
+  "statusNote": zod.string().nullable(),
+  "referenceCode": zod.string().nullable(),
+  "consentToPublish": zod.boolean(),
+  "consentToAttribution": zod.boolean(),
+  "craftSlug": zod.string().nullable()
+})
+
+
+/**
+ * @summary Report whether the assistant is configured
+ */
+export const GetNaqshAssistantStatusResponse = zod.object({
+  "enabled": zod.boolean(),
+  "status": zod.enum(['approval_required', 'configuration_missing', 'ready']),
+  "message": zod.string()
+})
+
+
+/**
+ * @summary Extract only user-provided details and ask one follow-up
+ */
+export const getNaqshNextQuestionBodyAnswerMax = 4000;
+
+
+
+export const GetNaqshNextQuestionBody = zod.object({
+  "draftId": zod.string().uuid(),
+  "currentQuestionKey": zod.string().nullable(),
+  "answer": zod.string().max(getNaqshNextQuestionBodyAnswerMax),
+  "unknown": zod.boolean()
+})
+
+export const getNaqshNextQuestionResponseFieldsCraftNameMax = 160;
+
+export const getNaqshNextQuestionResponseFieldsRegionMax = 120;
+
+export const getNaqshNextQuestionResponseFieldsAdminRegionSlugMax = 60;
+
+export const getNaqshNextQuestionResponseFieldsLocalityMax = 120;
+
+export const getNaqshNextQuestionResponseFieldsKnowledgeHolderNameMax = 160;
+
+export const getNaqshNextQuestionResponseFieldsToolsMax = 2000;
+
+export const getNaqshNextQuestionResponseFieldsMaterialsMax = 2000;
+
+export const getNaqshNextQuestionResponseFieldsStepsMax = 4000;
+
+export const getNaqshNextQuestionResponseFieldsUsesMax = 2000;
+
+export const getNaqshNextQuestionResponseFieldsStoryMax = 8000;
+
+export const getNaqshNextQuestionResponseFieldsStorytellerNameMax = 160;
+
+
+
+export const GetNaqshNextQuestionResponse = zod.object({
+  "fields": zod.object({
+  "craftName": zod.string().max(getNaqshNextQuestionResponseFieldsCraftNameMax),
+  "region": zod.string().max(getNaqshNextQuestionResponseFieldsRegionMax),
+  "adminRegionSlug": zod.string().max(getNaqshNextQuestionResponseFieldsAdminRegionSlugMax).nullable(),
+  "locality": zod.string().max(getNaqshNextQuestionResponseFieldsLocalityMax),
+  "knowledgeHolderName": zod.string().max(getNaqshNextQuestionResponseFieldsKnowledgeHolderNameMax),
+  "tools": zod.string().max(getNaqshNextQuestionResponseFieldsToolsMax),
+  "materials": zod.string().max(getNaqshNextQuestionResponseFieldsMaterialsMax),
+  "steps": zod.string().max(getNaqshNextQuestionResponseFieldsStepsMax),
+  "uses": zod.string().max(getNaqshNextQuestionResponseFieldsUsesMax),
+  "story": zod.string().max(getNaqshNextQuestionResponseFieldsStoryMax),
+  "storytellerName": zod.string().max(getNaqshNextQuestionResponseFieldsStorytellerNameMax)
+}),
+  "questionKey": zod.string().nullable(),
+  "question": zod.string().nullable(),
+  "finished": zod.boolean()
+})
+
+
+/**
+ * @summary Report whether transcription is configured
+ */
+export const GetNaqshTranscriptionStatusResponse = zod.object({
+  "enabled": zod.boolean(),
+  "status": zod.enum(['approval_required', 'configuration_missing', 'ready']),
+  "message": zod.string()
+})
+
+
+/**
+ * @summary Transcribe a stopped recording or supported audio file
+ */
+export const TranscribeNaqshAudioBody = zod.object({
+  "audio": zod.instanceof(Blob)
+})
+
+export const TranscribeNaqshAudioResponse = zod.object({
+  "text": zod.string()
 })
 
 

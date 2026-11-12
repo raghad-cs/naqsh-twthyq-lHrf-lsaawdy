@@ -6,6 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { NaqshDraftFields } from './naqshDraftFields';
+import type { NaqshDraftStatus } from './naqshDraftStatus';
 
 export interface NaqshDraft {
   id: string;
@@ -13,4 +14,15 @@ export interface NaqshDraft {
   fields: NaqshDraftFields;
   createdAt: Date;
   updatedAt: Date;
+  /** @nullable */
+  submittedAt: Date | null;
+  status: NaqshDraftStatus;
+  /** @nullable */
+  statusNote: string | null;
+  /** @nullable */
+  referenceCode: string | null;
+  consentToPublish: boolean;
+  consentToAttribution: boolean;
+  /** @nullable */
+  craftSlug: string | null;
 }

@@ -10,9 +10,14 @@ import {
   useQuery
 } from '@tanstack/react-query';
 import type {
+  DataTag,
+  DefinedInitialDataOptions,
+  DefinedUseQueryResult,
   MutationFunction,
+  QueryClient,
   QueryFunction,
   QueryKey,
+  UndefinedInitialDataOptions,
   UseMutationOptions,
   UseMutationResult,
   UseQueryOptions,
@@ -21,8 +26,23 @@ import type {
 
 import type {
   HealthStatus,
+  ListNaqshCraftsParams,
+  ListNaqshSubmissionsParams,
+  NaqshAssistantInput,
+  NaqshAssistantOutput,
+  NaqshCraft,
+  NaqshCraftInput,
+  NaqshCraftList,
   NaqshDraft,
-  NaqshDraftInput
+  NaqshDraftInput,
+  NaqshDraftList,
+  NaqshRegionList,
+  NaqshReviewInput,
+  NaqshServiceStatus,
+  NaqshSubmitInput,
+  NaqshTranscriptionInput,
+  NaqshTranscriptionOutput,
+  NaqshUser
 } from './api.schemas';
 
 import { customFetch } from '../custom-fetch';
@@ -86,7 +106,7 @@ export const getHealthCheckQueryKey = () => {
     }
 
 
-export const getHealthCheckQueryOptions = <TData = Awaited<ReturnType<typeof healthCheck>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof healthCheck>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+export const getHealthCheckQueryOptions = <TData = Awaited<ReturnType<typeof healthCheck>>, TError = ErrorType<unknown>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof healthCheck>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -101,25 +121,548 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 
 
 
-   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof healthCheck>>, TError, TData> & { queryKey: QueryKey }
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof healthCheck>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
 }
 
 export type HealthCheckQueryResult = NonNullable<Awaited<ReturnType<typeof healthCheck>>>
 export type HealthCheckQueryError = ErrorType<unknown>
 
 
+export function useHealthCheck<TData = Awaited<ReturnType<typeof healthCheck>>, TError = ErrorType<unknown>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof healthCheck>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof healthCheck>>,
+          TError,
+          Awaited<ReturnType<typeof healthCheck>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useHealthCheck<TData = Awaited<ReturnType<typeof healthCheck>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof healthCheck>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof healthCheck>>,
+          TError,
+          Awaited<ReturnType<typeof healthCheck>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useHealthCheck<TData = Awaited<ReturnType<typeof healthCheck>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof healthCheck>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
  * @summary Health check
  */
 
 export function useHealthCheck<TData = Awaited<ReturnType<typeof healthCheck>>, TError = ErrorType<unknown>>(
-  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof healthCheck>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
-
- ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof healthCheck>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getHealthCheckQueryOptions(options)
 
-  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetNaqshMeUrl = () => {
+
+
+
+
+  return `/api/naqsh/me`
+}
+
+/**
+ * @summary Get the signed-in Naqsh user
+ */
+export const getNaqshMe = async ( options?: Parameters<typeof customFetch>[1]): Promise<NaqshUser> => {
+
+  return customFetch<NaqshUser>(getGetNaqshMeUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetNaqshMeQueryKey = () => {
+    return [
+    `/api/naqsh/me`
+    ] as const;
+    }
+
+
+export const getGetNaqshMeQueryOptions = <TData = Awaited<ReturnType<typeof getNaqshMe>>, TError = ErrorType<void>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getNaqshMe>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetNaqshMeQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getNaqshMe>>> = ({ signal }) => getNaqshMe({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getNaqshMe>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetNaqshMeQueryResult = NonNullable<Awaited<ReturnType<typeof getNaqshMe>>>
+export type GetNaqshMeQueryError = ErrorType<void>
+
+
+export function useGetNaqshMe<TData = Awaited<ReturnType<typeof getNaqshMe>>, TError = ErrorType<void>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getNaqshMe>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getNaqshMe>>,
+          TError,
+          Awaited<ReturnType<typeof getNaqshMe>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetNaqshMe<TData = Awaited<ReturnType<typeof getNaqshMe>>, TError = ErrorType<void>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getNaqshMe>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getNaqshMe>>,
+          TError,
+          Awaited<ReturnType<typeof getNaqshMe>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetNaqshMe<TData = Awaited<ReturnType<typeof getNaqshMe>>, TError = ErrorType<void>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getNaqshMe>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get the signed-in Naqsh user
+ */
+
+export function useGetNaqshMe<TData = Awaited<ReturnType<typeof getNaqshMe>>, TError = ErrorType<void>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getNaqshMe>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetNaqshMeQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getListNaqshRegionsUrl = () => {
+
+
+
+
+  return `/api/naqsh/regions`
+}
+
+/**
+ * @summary List Saudi administrative regions
+ */
+export const listNaqshRegions = async ( options?: Parameters<typeof customFetch>[1]): Promise<NaqshRegionList> => {
+
+  return customFetch<NaqshRegionList>(getListNaqshRegionsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListNaqshRegionsQueryKey = () => {
+    return [
+    `/api/naqsh/regions`
+    ] as const;
+    }
+
+
+export const getListNaqshRegionsQueryOptions = <TData = Awaited<ReturnType<typeof listNaqshRegions>>, TError = ErrorType<unknown>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listNaqshRegions>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListNaqshRegionsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listNaqshRegions>>> = ({ signal }) => listNaqshRegions({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listNaqshRegions>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListNaqshRegionsQueryResult = NonNullable<Awaited<ReturnType<typeof listNaqshRegions>>>
+export type ListNaqshRegionsQueryError = ErrorType<unknown>
+
+
+export function useListNaqshRegions<TData = Awaited<ReturnType<typeof listNaqshRegions>>, TError = ErrorType<unknown>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listNaqshRegions>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listNaqshRegions>>,
+          TError,
+          Awaited<ReturnType<typeof listNaqshRegions>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListNaqshRegions<TData = Awaited<ReturnType<typeof listNaqshRegions>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listNaqshRegions>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listNaqshRegions>>,
+          TError,
+          Awaited<ReturnType<typeof listNaqshRegions>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListNaqshRegions<TData = Awaited<ReturnType<typeof listNaqshRegions>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listNaqshRegions>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary List Saudi administrative regions
+ */
+
+export function useListNaqshRegions<TData = Awaited<ReturnType<typeof listNaqshRegions>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listNaqshRegions>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListNaqshRegionsQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getListNaqshCraftsUrl = (params?: ListNaqshCraftsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/naqsh/crafts?${stringifiedParams}` : `/api/naqsh/crafts`
+}
+
+/**
+ * @summary List public crafts and approved stories
+ */
+export const listNaqshCrafts = async (params?: ListNaqshCraftsParams, options?: Parameters<typeof customFetch>[1]): Promise<NaqshCraftList> => {
+
+  return customFetch<NaqshCraftList>(getListNaqshCraftsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListNaqshCraftsQueryKey = (params?: ListNaqshCraftsParams,) => {
+    return [
+    `/api/naqsh/crafts`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListNaqshCraftsQueryOptions = <TData = Awaited<ReturnType<typeof listNaqshCrafts>>, TError = ErrorType<unknown>>(params?: ListNaqshCraftsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listNaqshCrafts>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListNaqshCraftsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listNaqshCrafts>>> = ({ signal }) => listNaqshCrafts(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listNaqshCrafts>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListNaqshCraftsQueryResult = NonNullable<Awaited<ReturnType<typeof listNaqshCrafts>>>
+export type ListNaqshCraftsQueryError = ErrorType<unknown>
+
+
+export function useListNaqshCrafts<TData = Awaited<ReturnType<typeof listNaqshCrafts>>, TError = ErrorType<unknown>>(
+ params: undefined |  ListNaqshCraftsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listNaqshCrafts>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listNaqshCrafts>>,
+          TError,
+          Awaited<ReturnType<typeof listNaqshCrafts>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListNaqshCrafts<TData = Awaited<ReturnType<typeof listNaqshCrafts>>, TError = ErrorType<unknown>>(
+ params?: ListNaqshCraftsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listNaqshCrafts>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listNaqshCrafts>>,
+          TError,
+          Awaited<ReturnType<typeof listNaqshCrafts>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListNaqshCrafts<TData = Awaited<ReturnType<typeof listNaqshCrafts>>, TError = ErrorType<unknown>>(
+ params?: ListNaqshCraftsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listNaqshCrafts>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary List public crafts and approved stories
+ */
+
+export function useListNaqshCrafts<TData = Awaited<ReturnType<typeof listNaqshCrafts>>, TError = ErrorType<unknown>>(
+ params?: ListNaqshCraftsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listNaqshCrafts>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListNaqshCraftsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getCreateNaqshCraftUrl = () => {
+
+
+
+
+  return `/api/naqsh/crafts`
+}
+
+/**
+ * @summary Create a craft in the catalog
+ */
+export const createNaqshCraft = async (naqshCraftInput: NaqshCraftInput, options?: Parameters<typeof customFetch>[1]): Promise<NaqshCraft> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<NaqshCraft>(getCreateNaqshCraftUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(naqshCraftInput)
+  }
+);}
+
+
+
+
+
+export const getCreateNaqshCraftMutationKey = () => ['createNaqshCraft'] as const;
+
+export const getCreateNaqshCraftMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createNaqshCraft>>, TError,CreateNaqshCraftMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createNaqshCraft>>, TError,CreateNaqshCraftMutationVariables, TContext> => {
+
+const mutationKey = getCreateNaqshCraftMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createNaqshCraft>>, CreateNaqshCraftMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  createNaqshCraft(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateNaqshCraftMutationResult = NonNullable<Awaited<ReturnType<typeof createNaqshCraft>>>
+    export type CreateNaqshCraftMutationBody = BodyType<NaqshCraftInput>
+    export type CreateNaqshCraftMutationError = ErrorType<void>
+    export type CreateNaqshCraftMutationVariables = {data: BodyType<NaqshCraftInput>}
+
+    /**
+ * @summary Create a craft in the catalog
+ */
+export const useCreateNaqshCraft = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createNaqshCraft>>, TError,CreateNaqshCraftMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof createNaqshCraft>>,
+        TError,
+        CreateNaqshCraftMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateNaqshCraftMutationOptions(options), queryClient);
+    }
+
+export const getGetNaqshCraftUrl = (slug: string,) => {
+
+
+
+
+  return `/api/naqsh/crafts/${slug}`
+}
+
+/**
+ * @summary Get a public craft and approved stories
+ */
+export const getNaqshCraft = async (slug: string, options?: Parameters<typeof customFetch>[1]): Promise<NaqshCraft> => {
+
+  return customFetch<NaqshCraft>(getGetNaqshCraftUrl(slug),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetNaqshCraftQueryKey = (slug: string,) => {
+    return [
+    `/api/naqsh/crafts/${slug}`
+    ] as const;
+    }
+
+
+export const getGetNaqshCraftQueryOptions = <TData = Awaited<ReturnType<typeof getNaqshCraft>>, TError = ErrorType<void>>(slug: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getNaqshCraft>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetNaqshCraftQueryKey(slug);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getNaqshCraft>>> = ({ signal }) => getNaqshCraft(slug, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: slug !== null && slug !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getNaqshCraft>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetNaqshCraftQueryResult = NonNullable<Awaited<ReturnType<typeof getNaqshCraft>>>
+export type GetNaqshCraftQueryError = ErrorType<void>
+
+
+export function useGetNaqshCraft<TData = Awaited<ReturnType<typeof getNaqshCraft>>, TError = ErrorType<void>>(
+ slug: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getNaqshCraft>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getNaqshCraft>>,
+          TError,
+          Awaited<ReturnType<typeof getNaqshCraft>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetNaqshCraft<TData = Awaited<ReturnType<typeof getNaqshCraft>>, TError = ErrorType<void>>(
+ slug: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getNaqshCraft>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getNaqshCraft>>,
+          TError,
+          Awaited<ReturnType<typeof getNaqshCraft>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetNaqshCraft<TData = Awaited<ReturnType<typeof getNaqshCraft>>, TError = ErrorType<void>>(
+ slug: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getNaqshCraft>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get a public craft and approved stories
+ */
+
+export function useGetNaqshCraft<TData = Awaited<ReturnType<typeof getNaqshCraft>>, TError = ErrorType<void>>(
+ slug: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getNaqshCraft>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetNaqshCraftQueryOptions(slug,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 
   return withQueryKey(query, queryOptions.queryKey);
 }
@@ -209,14 +752,115 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
  */
 export const useCreateNaqshDraft = <TError = ErrorType<void>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createNaqshDraft>>, TError,CreateNaqshDraftMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
- ): UseMutationResult<
+ , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof createNaqshDraft>>,
         TError,
         CreateNaqshDraftMutationVariables,
         TContext
       > => {
-      return useMutation(getCreateNaqshDraftMutationOptions(options));
+      return useMutation(getCreateNaqshDraftMutationOptions(options), queryClient);
     }
+
+export const getListMyNaqshDraftsUrl = () => {
+
+
+
+
+  return `/api/naqsh/drafts`
+}
+
+/**
+ * @summary List the signed-in user's drafts and submissions
+ */
+export const listMyNaqshDrafts = async ( options?: Parameters<typeof customFetch>[1]): Promise<NaqshDraftList> => {
+
+  return customFetch<NaqshDraftList>(getListMyNaqshDraftsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListMyNaqshDraftsQueryKey = () => {
+    return [
+    `/api/naqsh/drafts`
+    ] as const;
+    }
+
+
+export const getListMyNaqshDraftsQueryOptions = <TData = Awaited<ReturnType<typeof listMyNaqshDrafts>>, TError = ErrorType<void>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listMyNaqshDrafts>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListMyNaqshDraftsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listMyNaqshDrafts>>> = ({ signal }) => listMyNaqshDrafts({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listMyNaqshDrafts>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListMyNaqshDraftsQueryResult = NonNullable<Awaited<ReturnType<typeof listMyNaqshDrafts>>>
+export type ListMyNaqshDraftsQueryError = ErrorType<void>
+
+
+export function useListMyNaqshDrafts<TData = Awaited<ReturnType<typeof listMyNaqshDrafts>>, TError = ErrorType<void>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listMyNaqshDrafts>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listMyNaqshDrafts>>,
+          TError,
+          Awaited<ReturnType<typeof listMyNaqshDrafts>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListMyNaqshDrafts<TData = Awaited<ReturnType<typeof listMyNaqshDrafts>>, TError = ErrorType<void>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listMyNaqshDrafts>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listMyNaqshDrafts>>,
+          TError,
+          Awaited<ReturnType<typeof listMyNaqshDrafts>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListMyNaqshDrafts<TData = Awaited<ReturnType<typeof listMyNaqshDrafts>>, TError = ErrorType<void>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listMyNaqshDrafts>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary List the signed-in user's drafts and submissions
+ */
+
+export function useListMyNaqshDrafts<TData = Awaited<ReturnType<typeof listMyNaqshDrafts>>, TError = ErrorType<void>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listMyNaqshDrafts>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListMyNaqshDraftsQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
 export const getGetNaqshDraftUrl = (id: string,) => {
 
@@ -227,7 +871,7 @@ export const getGetNaqshDraftUrl = (id: string,) => {
 }
 
 /**
- * @summary Retrieve a documentation draft
+ * @summary Retrieve an owned draft or submission
  */
 export const getNaqshDraft = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<NaqshDraft> => {
 
@@ -251,7 +895,7 @@ export const getGetNaqshDraftQueryKey = (id: string,) => {
     }
 
 
-export const getGetNaqshDraftQueryOptions = <TData = Awaited<ReturnType<typeof getNaqshDraft>>, TError = ErrorType<void>>(id: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getNaqshDraft>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+export const getGetNaqshDraftQueryOptions = <TData = Awaited<ReturnType<typeof getNaqshDraft>>, TError = ErrorType<void>>(id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getNaqshDraft>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -266,25 +910,49 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 
 
 
-   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getNaqshDraft>>, TError, TData> & { queryKey: QueryKey }
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getNaqshDraft>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
 }
 
 export type GetNaqshDraftQueryResult = NonNullable<Awaited<ReturnType<typeof getNaqshDraft>>>
 export type GetNaqshDraftQueryError = ErrorType<void>
 
 
+export function useGetNaqshDraft<TData = Awaited<ReturnType<typeof getNaqshDraft>>, TError = ErrorType<void>>(
+ id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getNaqshDraft>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getNaqshDraft>>,
+          TError,
+          Awaited<ReturnType<typeof getNaqshDraft>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetNaqshDraft<TData = Awaited<ReturnType<typeof getNaqshDraft>>, TError = ErrorType<void>>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getNaqshDraft>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getNaqshDraft>>,
+          TError,
+          Awaited<ReturnType<typeof getNaqshDraft>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetNaqshDraft<TData = Awaited<ReturnType<typeof getNaqshDraft>>, TError = ErrorType<void>>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getNaqshDraft>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
- * @summary Retrieve a documentation draft
+ * @summary Retrieve an owned draft or submission
  */
 
 export function useGetNaqshDraft<TData = Awaited<ReturnType<typeof getNaqshDraft>>, TError = ErrorType<void>>(
- id: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getNaqshDraft>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
-
- ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getNaqshDraft>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getGetNaqshDraftQueryOptions(id,options)
 
-  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 
   return withQueryKey(query, queryOptions.queryKey);
 }
@@ -304,7 +972,7 @@ export const getUpdateNaqshDraftUrl = (id: string,) => {
 }
 
 /**
- * @summary Save changes to a documentation draft
+ * @summary Save changes to an owned draft
  */
 export const updateNaqshDraft = async (id: string,
     naqshDraftInput: NaqshDraftInput, options?: Parameters<typeof customFetch>[1]): Promise<NaqshDraft> => {
@@ -326,7 +994,7 @@ export const updateNaqshDraft = async (id: string,
 return customFetch<NaqshDraft>(getUpdateNaqshDraftUrl(id),
   {
     ...options,
-    method: 'PUT',
+    method: 'PATCH',
     headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
     body: JSON.stringify(naqshDraftInput)
   }
@@ -371,16 +1039,668 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type UpdateNaqshDraftMutationVariables = {id: string;data: BodyType<NaqshDraftInput>}
 
     /**
- * @summary Save changes to a documentation draft
+ * @summary Save changes to an owned draft
  */
 export const useUpdateNaqshDraft = <TError = ErrorType<void>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateNaqshDraft>>, TError,UpdateNaqshDraftMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
- ): UseMutationResult<
+ , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof updateNaqshDraft>>,
         TError,
         UpdateNaqshDraftMutationVariables,
         TContext
       > => {
-      return useMutation(getUpdateNaqshDraftMutationOptions(options));
+      return useMutation(getUpdateNaqshDraftMutationOptions(options), queryClient);
+    }
+
+export const getSubmitNaqshDraftUrl = (id: string,) => {
+
+
+
+
+  return `/api/naqsh/drafts/${id}/submit`
+}
+
+/**
+ * @summary Submit a draft for team review
+ */
+export const submitNaqshDraft = async (id: string,
+    naqshSubmitInput: NaqshSubmitInput, options?: Parameters<typeof customFetch>[1]): Promise<NaqshDraft> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<NaqshDraft>(getSubmitNaqshDraftUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(naqshSubmitInput)
+  }
+);}
+
+
+
+
+
+export const getSubmitNaqshDraftMutationKey = () => ['submitNaqshDraft'] as const;
+
+export const getSubmitNaqshDraftMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof submitNaqshDraft>>, TError,SubmitNaqshDraftMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof submitNaqshDraft>>, TError,SubmitNaqshDraftMutationVariables, TContext> => {
+
+const mutationKey = getSubmitNaqshDraftMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof submitNaqshDraft>>, SubmitNaqshDraftMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  submitNaqshDraft(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SubmitNaqshDraftMutationResult = NonNullable<Awaited<ReturnType<typeof submitNaqshDraft>>>
+    export type SubmitNaqshDraftMutationBody = BodyType<NaqshSubmitInput>
+    export type SubmitNaqshDraftMutationError = ErrorType<void>
+    export type SubmitNaqshDraftMutationVariables = {id: string;data: BodyType<NaqshSubmitInput>}
+
+    /**
+ * @summary Submit a draft for team review
+ */
+export const useSubmitNaqshDraft = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof submitNaqshDraft>>, TError,SubmitNaqshDraftMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof submitNaqshDraft>>,
+        TError,
+        SubmitNaqshDraftMutationVariables,
+        TContext
+      > => {
+      return useMutation(getSubmitNaqshDraftMutationOptions(options), queryClient);
+    }
+
+export const getListNaqshSubmissionsUrl = (params?: ListNaqshSubmissionsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/naqsh/admin/submissions?${stringifiedParams}` : `/api/naqsh/admin/submissions`
+}
+
+/**
+ * @summary List submissions for team review
+ */
+export const listNaqshSubmissions = async (params?: ListNaqshSubmissionsParams, options?: Parameters<typeof customFetch>[1]): Promise<NaqshDraftList> => {
+
+  return customFetch<NaqshDraftList>(getListNaqshSubmissionsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListNaqshSubmissionsQueryKey = (params?: ListNaqshSubmissionsParams,) => {
+    return [
+    `/api/naqsh/admin/submissions`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListNaqshSubmissionsQueryOptions = <TData = Awaited<ReturnType<typeof listNaqshSubmissions>>, TError = ErrorType<void>>(params?: ListNaqshSubmissionsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listNaqshSubmissions>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListNaqshSubmissionsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listNaqshSubmissions>>> = ({ signal }) => listNaqshSubmissions(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listNaqshSubmissions>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListNaqshSubmissionsQueryResult = NonNullable<Awaited<ReturnType<typeof listNaqshSubmissions>>>
+export type ListNaqshSubmissionsQueryError = ErrorType<void>
+
+
+export function useListNaqshSubmissions<TData = Awaited<ReturnType<typeof listNaqshSubmissions>>, TError = ErrorType<void>>(
+ params: undefined |  ListNaqshSubmissionsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listNaqshSubmissions>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listNaqshSubmissions>>,
+          TError,
+          Awaited<ReturnType<typeof listNaqshSubmissions>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListNaqshSubmissions<TData = Awaited<ReturnType<typeof listNaqshSubmissions>>, TError = ErrorType<void>>(
+ params?: ListNaqshSubmissionsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listNaqshSubmissions>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listNaqshSubmissions>>,
+          TError,
+          Awaited<ReturnType<typeof listNaqshSubmissions>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListNaqshSubmissions<TData = Awaited<ReturnType<typeof listNaqshSubmissions>>, TError = ErrorType<void>>(
+ params?: ListNaqshSubmissionsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listNaqshSubmissions>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary List submissions for team review
+ */
+
+export function useListNaqshSubmissions<TData = Awaited<ReturnType<typeof listNaqshSubmissions>>, TError = ErrorType<void>>(
+ params?: ListNaqshSubmissionsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listNaqshSubmissions>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListNaqshSubmissionsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getReviewNaqshSubmissionUrl = (id: string,) => {
+
+
+
+
+  return `/api/naqsh/admin/submissions/${id}/review`
+}
+
+/**
+ * @summary Review or edit a submission
+ */
+export const reviewNaqshSubmission = async (id: string,
+    naqshReviewInput: NaqshReviewInput, options?: Parameters<typeof customFetch>[1]): Promise<NaqshDraft> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<NaqshDraft>(getReviewNaqshSubmissionUrl(id),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(naqshReviewInput)
+  }
+);}
+
+
+
+
+
+export const getReviewNaqshSubmissionMutationKey = () => ['reviewNaqshSubmission'] as const;
+
+export const getReviewNaqshSubmissionMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof reviewNaqshSubmission>>, TError,ReviewNaqshSubmissionMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof reviewNaqshSubmission>>, TError,ReviewNaqshSubmissionMutationVariables, TContext> => {
+
+const mutationKey = getReviewNaqshSubmissionMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof reviewNaqshSubmission>>, ReviewNaqshSubmissionMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  reviewNaqshSubmission(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ReviewNaqshSubmissionMutationResult = NonNullable<Awaited<ReturnType<typeof reviewNaqshSubmission>>>
+    export type ReviewNaqshSubmissionMutationBody = BodyType<NaqshReviewInput>
+    export type ReviewNaqshSubmissionMutationError = ErrorType<void>
+    export type ReviewNaqshSubmissionMutationVariables = {id: string;data: BodyType<NaqshReviewInput>}
+
+    /**
+ * @summary Review or edit a submission
+ */
+export const useReviewNaqshSubmission = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof reviewNaqshSubmission>>, TError,ReviewNaqshSubmissionMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof reviewNaqshSubmission>>,
+        TError,
+        ReviewNaqshSubmissionMutationVariables,
+        TContext
+      > => {
+      return useMutation(getReviewNaqshSubmissionMutationOptions(options), queryClient);
+    }
+
+export const getGetNaqshAssistantStatusUrl = () => {
+
+
+
+
+  return `/api/naqsh/assistant/status`
+}
+
+/**
+ * @summary Report whether the assistant is configured
+ */
+export const getNaqshAssistantStatus = async ( options?: Parameters<typeof customFetch>[1]): Promise<NaqshServiceStatus> => {
+
+  return customFetch<NaqshServiceStatus>(getGetNaqshAssistantStatusUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetNaqshAssistantStatusQueryKey = () => {
+    return [
+    `/api/naqsh/assistant/status`
+    ] as const;
+    }
+
+
+export const getGetNaqshAssistantStatusQueryOptions = <TData = Awaited<ReturnType<typeof getNaqshAssistantStatus>>, TError = ErrorType<unknown>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getNaqshAssistantStatus>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetNaqshAssistantStatusQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getNaqshAssistantStatus>>> = ({ signal }) => getNaqshAssistantStatus({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getNaqshAssistantStatus>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetNaqshAssistantStatusQueryResult = NonNullable<Awaited<ReturnType<typeof getNaqshAssistantStatus>>>
+export type GetNaqshAssistantStatusQueryError = ErrorType<unknown>
+
+
+export function useGetNaqshAssistantStatus<TData = Awaited<ReturnType<typeof getNaqshAssistantStatus>>, TError = ErrorType<unknown>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getNaqshAssistantStatus>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getNaqshAssistantStatus>>,
+          TError,
+          Awaited<ReturnType<typeof getNaqshAssistantStatus>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetNaqshAssistantStatus<TData = Awaited<ReturnType<typeof getNaqshAssistantStatus>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getNaqshAssistantStatus>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getNaqshAssistantStatus>>,
+          TError,
+          Awaited<ReturnType<typeof getNaqshAssistantStatus>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetNaqshAssistantStatus<TData = Awaited<ReturnType<typeof getNaqshAssistantStatus>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getNaqshAssistantStatus>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Report whether the assistant is configured
+ */
+
+export function useGetNaqshAssistantStatus<TData = Awaited<ReturnType<typeof getNaqshAssistantStatus>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getNaqshAssistantStatus>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetNaqshAssistantStatusQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetNaqshNextQuestionUrl = () => {
+
+
+
+
+  return `/api/naqsh/assistant/next-question`
+}
+
+/**
+ * @summary Extract only user-provided details and ask one follow-up
+ */
+export const getNaqshNextQuestion = async (naqshAssistantInput: NaqshAssistantInput, options?: Parameters<typeof customFetch>[1]): Promise<NaqshAssistantOutput> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<NaqshAssistantOutput>(getGetNaqshNextQuestionUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(naqshAssistantInput)
+  }
+);}
+
+
+
+
+
+export const getGetNaqshNextQuestionMutationKey = () => ['getNaqshNextQuestion'] as const;
+
+export const getGetNaqshNextQuestionMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof getNaqshNextQuestion>>, TError,GetNaqshNextQuestionMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof getNaqshNextQuestion>>, TError,GetNaqshNextQuestionMutationVariables, TContext> => {
+
+const mutationKey = getGetNaqshNextQuestionMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof getNaqshNextQuestion>>, GetNaqshNextQuestionMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  getNaqshNextQuestion(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type GetNaqshNextQuestionMutationResult = NonNullable<Awaited<ReturnType<typeof getNaqshNextQuestion>>>
+    export type GetNaqshNextQuestionMutationBody = BodyType<NaqshAssistantInput>
+    export type GetNaqshNextQuestionMutationError = ErrorType<void>
+    export type GetNaqshNextQuestionMutationVariables = {data: BodyType<NaqshAssistantInput>}
+
+    /**
+ * @summary Extract only user-provided details and ask one follow-up
+ */
+export const useGetNaqshNextQuestion = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof getNaqshNextQuestion>>, TError,GetNaqshNextQuestionMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof getNaqshNextQuestion>>,
+        TError,
+        GetNaqshNextQuestionMutationVariables,
+        TContext
+      > => {
+      return useMutation(getGetNaqshNextQuestionMutationOptions(options), queryClient);
+    }
+
+export const getGetNaqshTranscriptionStatusUrl = () => {
+
+
+
+
+  return `/api/naqsh/transcription/status`
+}
+
+/**
+ * @summary Report whether transcription is configured
+ */
+export const getNaqshTranscriptionStatus = async ( options?: Parameters<typeof customFetch>[1]): Promise<NaqshServiceStatus> => {
+
+  return customFetch<NaqshServiceStatus>(getGetNaqshTranscriptionStatusUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetNaqshTranscriptionStatusQueryKey = () => {
+    return [
+    `/api/naqsh/transcription/status`
+    ] as const;
+    }
+
+
+export const getGetNaqshTranscriptionStatusQueryOptions = <TData = Awaited<ReturnType<typeof getNaqshTranscriptionStatus>>, TError = ErrorType<unknown>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getNaqshTranscriptionStatus>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetNaqshTranscriptionStatusQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getNaqshTranscriptionStatus>>> = ({ signal }) => getNaqshTranscriptionStatus({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getNaqshTranscriptionStatus>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetNaqshTranscriptionStatusQueryResult = NonNullable<Awaited<ReturnType<typeof getNaqshTranscriptionStatus>>>
+export type GetNaqshTranscriptionStatusQueryError = ErrorType<unknown>
+
+
+export function useGetNaqshTranscriptionStatus<TData = Awaited<ReturnType<typeof getNaqshTranscriptionStatus>>, TError = ErrorType<unknown>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getNaqshTranscriptionStatus>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getNaqshTranscriptionStatus>>,
+          TError,
+          Awaited<ReturnType<typeof getNaqshTranscriptionStatus>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetNaqshTranscriptionStatus<TData = Awaited<ReturnType<typeof getNaqshTranscriptionStatus>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getNaqshTranscriptionStatus>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getNaqshTranscriptionStatus>>,
+          TError,
+          Awaited<ReturnType<typeof getNaqshTranscriptionStatus>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetNaqshTranscriptionStatus<TData = Awaited<ReturnType<typeof getNaqshTranscriptionStatus>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getNaqshTranscriptionStatus>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Report whether transcription is configured
+ */
+
+export function useGetNaqshTranscriptionStatus<TData = Awaited<ReturnType<typeof getNaqshTranscriptionStatus>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getNaqshTranscriptionStatus>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetNaqshTranscriptionStatusQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getTranscribeNaqshAudioUrl = () => {
+
+
+
+
+  return `/api/naqsh/transcription`
+}
+
+/**
+ * @summary Transcribe a stopped recording or supported audio file
+ */
+export const transcribeNaqshAudio = async (naqshTranscriptionInput: NaqshTranscriptionInput, options?: Parameters<typeof customFetch>[1]): Promise<NaqshTranscriptionOutput> => {
+    const formData = new FormData();
+formData.append(`audio`, naqshTranscriptionInput.audio);
+
+  return customFetch<NaqshTranscriptionOutput>(getTranscribeNaqshAudioUrl(),
+  {
+    ...options,
+    method: 'POST'
+    ,
+    body: formData
+  }
+);}
+
+
+
+
+
+export const getTranscribeNaqshAudioMutationKey = () => ['transcribeNaqshAudio'] as const;
+
+export const getTranscribeNaqshAudioMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof transcribeNaqshAudio>>, TError,TranscribeNaqshAudioMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof transcribeNaqshAudio>>, TError,TranscribeNaqshAudioMutationVariables, TContext> => {
+
+const mutationKey = getTranscribeNaqshAudioMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof transcribeNaqshAudio>>, TranscribeNaqshAudioMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  transcribeNaqshAudio(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type TranscribeNaqshAudioMutationResult = NonNullable<Awaited<ReturnType<typeof transcribeNaqshAudio>>>
+    export type TranscribeNaqshAudioMutationBody = BodyType<NaqshTranscriptionInput>
+    export type TranscribeNaqshAudioMutationError = ErrorType<void>
+    export type TranscribeNaqshAudioMutationVariables = {data: BodyType<NaqshTranscriptionInput>}
+
+    /**
+ * @summary Transcribe a stopped recording or supported audio file
+ */
+export const useTranscribeNaqshAudio = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof transcribeNaqshAudio>>, TError,TranscribeNaqshAudioMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof transcribeNaqshAudio>>,
+        TError,
+        TranscribeNaqshAudioMutationVariables,
+        TContext
+      > => {
+      return useMutation(getTranscribeNaqshAudioMutationOptions(options), queryClient);
     }
 

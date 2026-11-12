@@ -14,12 +14,23 @@ export interface NaqshDraftFields {
   craftName: string;
   /** @maxLength 120 */
   region: string;
+  /**
+     * @maxLength 60
+     * @nullable
+     */
+  adminRegionSlug: string | null;
+  /** @maxLength 120 */
+  locality: string;
+  /** @maxLength 160 */
+  knowledgeHolderName: string;
   /** @maxLength 2000 */
   tools: string;
   /** @maxLength 2000 */
   materials: string;
   /** @maxLength 4000 */
   steps: string;
+  /** @maxLength 2000 */
+  uses: string;
   /** @maxLength 8000 */
   story: string;
   /** @maxLength 160 */
@@ -32,11 +43,207 @@ export interface NaqshDraftInput {
   fields: NaqshDraftFields;
 }
 
+export type NaqshDraftStatus = typeof NaqshDraftStatus[keyof typeof NaqshDraftStatus];
+
+
+export const NaqshDraftStatus = {
+  draft: 'draft',
+  pending: 'pending',
+  needs_changes: 'needs_changes',
+  rejected: 'rejected',
+  approved: 'approved',
+} as const;
+
 export interface NaqshDraft {
   id: string;
   originalText: string;
   fields: NaqshDraftFields;
   createdAt: string;
   updatedAt: string;
+  /** @nullable */
+  submittedAt: string | null;
+  status: NaqshDraftStatus;
+  /** @nullable */
+  statusNote: string | null;
+  /** @nullable */
+  referenceCode: string | null;
+  consentToPublish: boolean;
+  consentToAttribution: boolean;
+  /** @nullable */
+  craftSlug: string | null;
 }
+
+export type NaqshDraftList = NaqshDraft[];
+
+export type NaqshUserRole = typeof NaqshUserRole[keyof typeof NaqshUserRole];
+
+
+export const NaqshUserRole = {
+  contributor: 'contributor',
+  admin: 'admin',
+} as const;
+
+export interface NaqshUser {
+  userId: string;
+  role: NaqshUserRole;
+  adminSetupRequired: boolean;
+}
+
+export interface NaqshRegion {
+  slug: string;
+  name: string;
+  sortOrder: number;
+  displayName?: string;
+}
+
+export type NaqshRegionList = NaqshRegion[];
+
+export interface NaqshReference {
+  title: string;
+  url: string;
+}
+
+export interface NaqshStory {
+  id: string;
+  storytellerName: string;
+  story: string;
+  regionSlug: string;
+  regionName: string;
+  locality: string;
+  approvedAt: string;
+}
+
+export interface NaqshCraft {
+  id: string;
+  slug: string;
+  name: string;
+  cardDescription: string;
+  summary: string;
+  image: string;
+  imageAlt: string;
+  materials: string[];
+  tools: string[];
+  uses: string[];
+  steps: string[];
+  methodNote: string;
+  isUnderDocumentation: boolean;
+  regions: NaqshRegion[];
+  references: NaqshReference[];
+  stories: NaqshStory[];
+}
+
+export type NaqshCraftList = NaqshCraft[];
+
+export interface NaqshCraftInput {
+  /**
+     * @minLength 2
+     * @maxLength 160
+     */
+  name: string;
+  /** @maxLength 500 */
+  cardDescription: string;
+  /** @maxLength 4000 */
+  summary: string;
+  /** @items.maxLength 200 */
+  materials: string[];
+  /** @items.maxLength 200 */
+  tools: string[];
+  /** @items.maxLength 200 */
+  uses: string[];
+  /** @items.maxLength 500 */
+  steps: string[];
+  /** @maxLength 500 */
+  methodNote: string;
+  regionSlugs: string[];
+}
+
+export interface NaqshSubmitInput {
+  consentToPublish: boolean;
+  consentToAttribution: boolean;
+}
+
+export type NaqshReviewInputAction = typeof NaqshReviewInputAction[keyof typeof NaqshReviewInputAction];
+
+
+export const NaqshReviewInputAction = {
+  approve: 'approve',
+  request_changes: 'request_changes',
+  reject: 'reject',
+} as const;
+
+export interface NaqshReviewInput {
+  action: NaqshReviewInputAction;
+  /** @maxLength 2000 */
+  note: string;
+  /** @maxLength 80 */
+  craftSlug: string;
+  /** @maxLength 60 */
+  adminRegionSlug: string;
+  /** @maxLength 120 */
+  locality: string;
+  fields: NaqshDraftFields;
+}
+
+export type NaqshServiceStatusStatus = typeof NaqshServiceStatusStatus[keyof typeof NaqshServiceStatusStatus];
+
+
+export const NaqshServiceStatusStatus = {
+  approval_required: 'approval_required',
+  configuration_missing: 'configuration_missing',
+  ready: 'ready',
+} as const;
+
+export interface NaqshServiceStatus {
+  enabled: boolean;
+  status: NaqshServiceStatusStatus;
+  message: string;
+}
+
+export interface NaqshAssistantInput {
+  draftId: string;
+  /** @nullable */
+  currentQuestionKey: string | null;
+  /** @maxLength 4000 */
+  answer: string;
+  unknown: boolean;
+}
+
+export interface NaqshAssistantOutput {
+  fields: NaqshDraftFields;
+  /** @nullable */
+  questionKey: string | null;
+  /** @nullable */
+  question: string | null;
+  finished: boolean;
+}
+
+export interface NaqshTranscriptionInput {
+  audio: Blob | File;
+}
+
+export interface NaqshTranscriptionOutput {
+  text: string;
+}
+
+export type ListNaqshCraftsParams = {
+region?: string;
+/**
+ * @maxLength 120
+ */
+search?: string;
+};
+
+export type ListNaqshSubmissionsParams = {
+status?: ListNaqshSubmissionsStatus;
+};
+
+export type ListNaqshSubmissionsStatus = typeof ListNaqshSubmissionsStatus[keyof typeof ListNaqshSubmissionsStatus];
+
+
+export const ListNaqshSubmissionsStatus = {
+  pending: 'pending',
+  needs_changes: 'needs_changes',
+  rejected: 'rejected',
+  approved: 'approved',
+} as const;
 

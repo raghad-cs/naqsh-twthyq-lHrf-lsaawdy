@@ -11,12 +11,23 @@ export interface NaqshDraftFields {
   craftName: string;
   /** @maxLength 120 */
   region: string;
+  /**
+     * @maxLength 60
+     * @nullable
+     */
+  adminRegionSlug: string | null;
+  /** @maxLength 120 */
+  locality: string;
+  /** @maxLength 160 */
+  knowledgeHolderName: string;
   /** @maxLength 2000 */
   tools: string;
   /** @maxLength 2000 */
   materials: string;
   /** @maxLength 4000 */
   steps: string;
+  /** @maxLength 2000 */
+  uses: string;
   /** @maxLength 8000 */
   story: string;
   /** @maxLength 160 */
