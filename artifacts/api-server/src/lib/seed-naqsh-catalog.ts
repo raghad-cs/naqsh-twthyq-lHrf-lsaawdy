@@ -10,6 +10,8 @@ import { naqshCraftSeeds, naqshRegions } from "../data/naqsh-catalog";
 const refreshedCatalogSlugs = new Set([
   "madinah-rowashin",
   "asir-wood-tar",
+  "northern-kohl",
+  "northern-henna",
   "riyadh-dallah",
   "makkah-silver",
   "tabuk-leatherwork",
@@ -61,7 +63,9 @@ export async function seedNaqshCatalog() {
         .update(naqshCraftsTable)
         .set({
           ...(craft.slug === "madinah-rowashin" ||
-          craft.slug === "asir-wood-tar"
+          craft.slug === "asir-wood-tar" ||
+          craft.slug === "northern-kohl" ||
+          craft.slug === "northern-henna"
             ? {
                 name: craft.name,
                 cardDescription: craft.cardDescription,
