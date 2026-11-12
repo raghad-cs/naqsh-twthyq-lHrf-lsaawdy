@@ -703,6 +703,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 .craft-image-placeholder svg { width:38px; height:38px; color:#8c6b4b; }
 .detail-image-frame .craft-image-placeholder { aspect-ratio:1.48; }
 .documentation-badge { display:inline-flex; align-items:center; margin-inline-start:12px; padding:7px 12px; border-radius:999px; background:#f1e2c7; border:1px solid #dfc492; color:#795427; font-size:13px; font-weight:700; vertical-align:middle; }
+.image-provenance { margin:8px 2px 0; color:#78695b; font-size:12px; line-height:1.7; }
 .saudi-map-wrap { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:14px; margin:14px 0 20px; padding:10px 16px; border-radius:18px; background:#f8f2e8; border:1px solid #ddcdb8; }
 .saudi-map { width:min(100%,640px); max-height:510px; display:block; margin:auto; overflow:visible; }
 .saudi-region-shape { cursor:pointer; outline:none; }
