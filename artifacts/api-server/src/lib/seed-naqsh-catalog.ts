@@ -7,9 +7,19 @@ import {
 } from "@workspace/db";
 import { naqshCraftSeeds, naqshRegions } from "../data/naqsh-catalog";
 
+const refreshedCatalogSlugs = new Set([
+  "riyadh-dallah",
+  "makkah-silver",
+  "tabuk-leatherwork",
+  "hail-pottery",
+  "jazan-fishing-nets",
+]);
+const regionScopedSlugs = new Set(["sadu", "khous"]);
+
 /**
  * Insert starter reference data once. Conflicts are intentionally ignored:
- * edits made by the team are never overwritten on a later server restart.
+ * edits made by the team are never overwritten, except for the five explicitly
+ * refreshed reference cards and the two user-requested region assignments.
  */
 export async function seedNaqshCatalog() {
   await db
@@ -44,6 +54,18 @@ export async function seedNaqshCatalog() {
       })
       .onConflictDoNothing({ target: naqshCraftsTable.slug });
 
+    if (refreshedCatalogSlugs.has(craft.slug)) {
+      await db
+        .update(naqshCraftsTable)
+        .set({
+          image: craft.image,
+          imageAlt: craft.imageAlt,
+          methodNote: craft.methodNote,
+          references: craft.references.map((reference) => ({ ...reference })),
+        })
+        .where(eq(naqshCraftsTable.slug, craft.slug));
+    }
+
     const [savedCraft] = await db
       .select({ id: naqshCraftsTable.id })
       .from(naqshCraftsTable)
@@ -52,6 +74,12 @@ export async function seedNaqshCatalog() {
 
     if (!savedCraft) {
       throw new Error(`Unable to seed the Naqsh craft record: ${craft.slug}`);
+    }
+
+    if (regionScopedSlugs.has(craft.slug)) {
+      await db
+        .delete(naqshCraftRegionsTable)
+        .where(eq(naqshCraftRegionsTable.craftId, savedCraft.id));
     }
 
     await db

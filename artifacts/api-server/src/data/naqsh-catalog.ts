@@ -43,11 +43,7 @@ export const naqshCraftSeeds = [
       { title: "وكالة الأنباء السعودية — حياكة السدو تجذب زوار فعالية مكة تجمعنا", url: "https://www.spa.gov.sa/w1865911" },
       { title: "وكالة الأنباء السعودية — السدو.. تراث ينسج في شمال المملكة خيوط الأصالة والإبداع", url: "https://www.spa.gov.sa/en/N2349492" },
     ],
-    regions: [
-      { slug: "al-jawf", displayName: "الجوف" },
-      { slug: "northern-borders", displayName: "الحدود الشمالية" },
-      { slug: "al-bahah", displayName: "الباحة" },
-    ],
+    regions: [{ slug: "qassim", displayName: "القصيم" }],
   },
   {
     slug: "khous",
@@ -81,13 +77,7 @@ export const naqshCraftSeeds = [
         url: "https://wrth.edu.sa/volumes/uploads/كتيب-الخوص-Palm-Weaving.pdf",
       },
     ],
-    regions: [
-      { slug: "eastern", displayName: "المنطقة الشرقية، ومنها الأحساء" },
-      { slug: "madinah", displayName: "المدينة المنورة" },
-      { slug: "qassim", displayName: "القصيم" },
-      { slug: "najran", displayName: "نجران" },
-      { slug: "asir", displayName: "عسير" },
-    ],
+    regions: [{ slug: "eastern", displayName: "المنطقة الشرقية" }],
   },
   {
     slug: "riyadh-dallah",
@@ -106,9 +96,18 @@ export const naqshCraftSeeds = [
       "تجميع الأجزاء ولحامها.",
       "تلميع الإناء ونقش الزخارف.",
     ],
-    methodNote: "تفاصيل هذه البطاقة من المادة الأولية المرفقة، وتحتاج إلى مراجعة مصدرية ورواية من ممارسي الحرفة.",
+    methodNote: "المصدر المتاح يوثق صناعة الدلال عمومًا ويذكر الأنواع النجدية، لكنه لا يثبت تخصيص هذه الحرفة بالرياض وحدها.",
     isUnderDocumentation: true,
-    references: [],
+    references: [
+      {
+        title: "واس — الحرف والمهن الشعبية القديمة: توثيق عام لصناعة الدلال",
+        url: "https://www.spa.gov.sa/473555",
+      },
+      {
+        title: "سعوديبيديا — قائمة عشر حرف يدوية في منطقة الرياض (سياق إقليمي عام)",
+        url: "https://saudipedia.com/%D9%82%D8%A7%D8%A6%D9%85%D8%A9-%D8%B9%D8%B4%D8%B1-%D8%AD%D8%B1%D9%81-%D9%8A%D8%AF%D9%88%D9%8A%D8%A9-%D9%81%D9%8A-%D9%85%D9%86%D8%B7%D9%82%D8%A9-%D8%A7%D9%84%D8%B1%D9%8A%D8%A7%D8%B6",
+      },
+    ],
     regions: [{ slug: "riyadh", displayName: "الرياض" }],
   },
   {
@@ -118,7 +117,7 @@ export const naqshCraftSeeds = [
     summary:
       "تسجل المادة الأولية المرفقة وصفًا لصياغة الحلي الفضية في مكة المكرمة. لم تُتحقق بعد تفاصيل التسمية المحلية والمواد والأدوات والأساليب المذكورة.",
     image: "/images/makkah-silver.jpg",
-    imageAlt: "صائغ يعمل على قطعة حلي فضية",
+    imageAlt: "صائغ يعمل على قطعة حلي فضية في مشغله",
     materials: ["الفضة", "أحجار مثل المرجان والعقيق", "أسلاك فضية"],
     tools: ["ملقط اللحام", "أدوات الصياغة", "قوالب", "موقد صغير"],
     uses: ["الحلي والزينة في المناسبات"],
@@ -128,9 +127,18 @@ export const naqshCraftSeeds = [
       "إضافة الأحجار ولحام التفاصيل.",
       "صقل الحلية وتلميعها.",
     ],
-    methodNote: "التفاصيل من المادة الأولية المرفقة، وتحتاج إلى تحقق مستقل ورواية من صاغة محليين.",
+    methodNote: "تسرد سعوديبيديا صياغة الحلي الفضية في مكة؛ بقية تفاصيل المواد والأدوات الواردة في المادة المرفقة تحتاج إلى توثيق أدق.",
     isUnderDocumentation: true,
-    references: [],
+    references: [
+      {
+        title: "سعوديبيديا — قائمة الحرف اليدوية في منطقة مكة المكرمة",
+        url: "https://saudipedia.com/%D9%82%D8%A7%D8%A6%D9%85%D8%A9-%D8%A7%D9%84%D8%AD%D8%B1%D9%81-%D8%A7%D9%84%D9%8A%D8%AF%D9%88%D9%8A%D8%A9-%D9%81%D9%8A-%D9%85%D9%86%D8%B7%D9%82%D8%A9-%D9%85%D9%83%D8%A9-%D8%A7%D9%84%D9%85%D9%83%D8%B1%D9%85%D8%A9",
+      },
+      {
+        title: "سعوديبيديا — الحرف اليدوية في مكة المكرمة (بالإنجليزية؛ تفصيل صياغة الخواتم)",
+        url: "https://saudipedia.com/en/handicrafts-in-makkah-al-mukarramah-region",
+      },
+    ],
     regions: [{ slug: "makkah", displayName: "مكة المكرمة" }],
   },
   {
@@ -149,9 +157,18 @@ export const naqshCraftSeeds = [
       "قصه وتفصيله للمنتج.",
       "ثقب الحواف وخياطتها أو تطريزها.",
     ],
-    methodNote: "التفاصيل من المادة الأولية المرفقة؛ يلزم التحقق من المصطلحات المحلية والطرق مع ممارسي الحرفة.",
+    methodNote: "تذكر سعوديبيديا المنتجات الجلدية والدباغة والخرازة في تبوك؛ أما التطريز والمصطلحات الواردة في المادة المرفقة فتحتاج إلى تحقق محلي.",
     isUnderDocumentation: true,
-    references: [],
+    references: [
+      {
+        title: "سعوديبيديا — الحرف اليدوية في منطقة تبوك",
+        url: "https://saudipedia.com/%D8%A7%D9%84%D8%AD%D8%B1%D9%81-%D8%A7%D9%84%D9%8A%D8%AF%D9%88%D9%8A%D8%A9-%D9%81%D9%8A-%D9%85%D9%86%D8%B7%D9%82%D8%A9-%D8%AA%D8%A8%D9%88%D9%83",
+      },
+      {
+        title: "واس — الحرف والمهن الشعبية القديمة (شرح عام للخرازة وأدواتها)",
+        url: "https://www.spa.gov.sa/473555",
+      },
+    ],
     regions: [{ slug: "tabuk", displayName: "تبوك" }],
   },
   {
@@ -171,9 +188,14 @@ export const naqshCraftSeeds = [
       "تجفيف الإناء.",
       "حرقه في الفرن.",
     ],
-    methodNote: "التفاصيل من المادة الأولية المرفقة، وتحتاج إلى مراجعة مصدرية ورواية محلية من حائليين يمارسون الحرفة.",
+    methodNote: "تقرير واس المنقول في صحيفة اليوم يوثق عرض صناعة الفخار في مهرجان حائل؛ تفاصيل الخامات والخطوات هنا تحتاج إلى مراجعة مع الحرفيين.",
     isUnderDocumentation: true,
-    references: [],
+    references: [
+      {
+        title: "اليوم، نقلًا عن واس — صناعة الفخار في مهرجان حرفة بحائل",
+        url: "https://www.alyaum.com/articles/6572707/%D8%A7%D9%84%D8%AB%D9%82%D8%A7%D9%81%D8%A9-%D9%88%D8%A7%D9%84%D9%81%D9%86/%D8%AB%D9%82%D8%A7%D9%81%D8%A9/%D8%B5%D9%86%D8%A7%D8%B9%D8%A9-%D8%A7%D9%84%D9%81%D8%AE%D8%A7%D8%B1-%D9%81%D9%86-%D8%AA%D8%B1%D8%A7%D8%AB%D9%8A-%D9%8A%D9%84%D9%81%D8%AA-%D8%A3%D9%86%D8%B8%D8%A7%D8%B1-%D8%B2%D9%88%D8%A7%D8%B1-%D9%85%D9%87%D8%B1%D8%AC%D8%A7%D9%86-%D8%AD%D8%B1%D9%81%D8%A9-%D8%A8%D8%AD%D8%A7%D8%A6%D9%84",
+      },
+    ],
     regions: [{ slug: "hail", displayName: "حائل" }],
   },
   {
@@ -192,9 +214,18 @@ export const naqshCraftSeeds = [
       "حياكة الخيوط وربط العقد لتشكيل الشبكة.",
       "تثبيت الأثقال على أطرافها.",
     ],
-    methodNote: "التفاصيل من المادة الأولية المرفقة؛ يلزم توثيق أسماء الأدوات والمصطلحات والطرق مع صيادي المنطقة.",
+    methodNote: "يوثق تقرير واس صناعة أدوات الصيد وشباكه في جازان؛ أسماء الشباك والخامات التفصيلية في المادة المرفقة تحتاج إلى مراجعة محلية.",
     isUnderDocumentation: true,
-    references: [],
+    references: [
+      {
+        title: "واس — زوّار جناح جازان يتعرفون على وسائل صيد الأسماك وصناعة الشباك",
+        url: "https://www.spa.gov.sa/1722811",
+      },
+      {
+        title: "واس — تراث جازان البحري وحياة الصيد الساحلية (بالإنجليزية)",
+        url: "https://www.spa.gov.sa/en/w2604334",
+      },
+    ],
     regions: [{ slug: "jazan", displayName: "جازان" }],
   },
 ] as const;
