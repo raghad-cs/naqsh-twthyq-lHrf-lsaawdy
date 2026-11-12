@@ -10,7 +10,6 @@ import type { NaqshDraft, NaqshDraftFields, NaqshDraftInput } from '@workspace/a
 import {
   ArrowLeft,
   ArrowRight,
-  BookOpen,
   Check,
   ChevronLeft,
   CircleAlert,
@@ -19,7 +18,6 @@ import {
   FileText,
   Hand,
   Info,
-  Leaf,
   LockKeyhole,
   Pencil,
   RefreshCw,
@@ -29,6 +27,7 @@ import {
   SlidersHorizontal,
 } from 'lucide-react';
 import { Link, Route, Switch, Router as WouterRouter, useLocation, useParams, useRoute } from 'wouter';
+import { CRAFTS, type CraftRecord } from './data/crafts';
 
 const queryClient = new QueryClient({
   defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false } },
@@ -44,13 +43,6 @@ const EMPTY_FIELDS: NaqshDraftFields = {
   story: '',
   storytellerName: '',
 };
-
-type CraftSummary = { slug: 'sadu' | 'khous'; name: string };
-
-const CRAFTS: CraftSummary[] = [
-  { slug: 'sadu', name: 'السدو' },
-  { slug: 'khous', name: 'صناعة الخوص' },
-];
 
 const FIELD_LIMITS: Record<keyof NaqshDraftFields, number> = {
   craftName: 160,
@@ -149,19 +141,21 @@ function HomePage() {
               <Link href="/explore" className="button-primary" data-testid="link-home-explore">استكشف الحرف <ArrowLeft aria-hidden="true" /></Link>
               <Link href="/document" className="button-secondary" data-testid="link-home-document"><FileText aria-hidden="true" /> وثّق حرفة</Link>
             </div>
-            <p className="hero-note"><ShieldCheck aria-hidden="true" size={17} /> مسودتك تُحفظ على الخادم، والنص الأصلي يبقى مستقلًا عن الحقول.</p>
           </div>
-          <div className="loom-scene" role="img" aria-label="بديل زخرفي مستوحى من تقاطع خيوط النسيج، وليس صورة موثقة">
-            <div className="loom-disc"><span className="loom-center"><BookOpen aria-hidden="true" /></span></div>
-            <span className="loom-label top">بديل بصري زخرفي</span>
-            <span className="loom-label bottom">ليس صورة موثّقة</span>
+          <div className="hero-visual">
+            <img
+              className="hero-image"
+              src={`${import.meta.env.BASE_URL}images/home-weaving.jpg`}
+              alt="يدان تعملان على تجديل شرائح الخوص"
+              fetchPriority="high"
+            />
           </div>
         </section>
 
         <section className="section">
           <div className="section-heading">
             <div><span className="eyebrow">بداية التوثيق</span><h2>حرفتان، وما زال لكل حكاية مكان.</h2></div>
-            <p>المحتوى المتاح الآن تجريبي وقيد التوثيق. لا نعرض تفاصيل غير مؤكدة عن الحرف.</p>
+            <p>اكتشف الحرف السعودية، وتعرّف على قصصها وأدواتها وكيف تصنعها الأيدي</p>
           </div>
           <CraftCards />
         </section>
@@ -190,7 +184,7 @@ function HomePage() {
   );
 }
 
-function CraftCards({ crafts = CRAFTS }: { crafts?: CraftSummary[] }) {
+function CraftCards({ crafts = CRAFTS }: { crafts?: CraftRecord[] }) {
   return (
     <div className="craft-grid">
       {crafts.map((craft) => (
@@ -200,9 +194,14 @@ function CraftCards({ crafts = CRAFTS }: { crafts?: CraftSummary[] }) {
           className={`craft-card${craft.slug === 'khous' ? ' khous' : ''}`}
           data-testid={`card-craft-${craft.slug}`}
         >
-          <div className="craft-card-top"><span className="craft-number">حرفة</span><span className="craft-glyph">{craft.slug === 'sadu' ? <BookOpen aria-hidden="true" /> : <Leaf aria-hidden="true" />}</span></div>
-          <div><h3>{craft.name}</h3><p>اسم حرفة متاح للتوثيق؛ تفاصيلها قيد التوثيق.</p></div>
-          <div className="craft-card-bottom"><span>محتوى تجريبي قيد التوثيق</span><span className="round-arrow"><ArrowLeft aria-hidden="true" /></span></div>
+          <div className="craft-card-media">
+            <img src={craft.image} alt={craft.imageAlt} loading="lazy" />
+          </div>
+          <div className="craft-card-copy">
+            <h3>{craft.name}</h3>
+            <p>{craft.cardDescription}</p>
+          </div>
+          <div className="craft-card-bottom"><span>تعرّف على الحرفة</span><span className="round-arrow"><ArrowLeft aria-hidden="true" /></span></div>
         </Link>
       ))}
     </div>
@@ -211,14 +210,14 @@ function CraftCards({ crafts = CRAFTS }: { crafts?: CraftSummary[] }) {
 
 function ExplorePage() {
   const [search, setSearch] = useState('');
-  const [statusFilter, setStatusFilter] = useState('all');
+  const [craftFilter, setCraftFilter] = useState('all');
   const visibleCrafts = useMemo(
     () => CRAFTS.filter((craft) => {
       const matchesSearch = craft.name.includes(search.trim());
-      const matchesStatus = statusFilter === 'all' || statusFilter === 'experimental';
-      return matchesSearch && matchesStatus;
+      const matchesCraft = craftFilter === 'all' || craft.slug === craftFilter;
+      return matchesSearch && matchesCraft;
     }),
-    [search, statusFilter],
+    [search, craftFilter],
   );
 
   return (
@@ -226,11 +225,10 @@ function ExplorePage() {
       <section className="explore-intro">
         <span className="eyebrow">دليل الحرف</span>
         <h1 className="page-title">استكشاف الحرف</h1>
-        <p className="page-lead">هذه بداية صغيرة لقائمة تُبنى من الروايات الموثّقة. المتاح الآن اسما حرفتين فقط؛ أما التفاصيل فغير موثّقة.</p>
+        <p className="page-lead">اكتشف الحرف السعودية، وتعرّف على قصصها وأدواتها وكيف تصنعها الأيدي</p>
       </section>
-      <div className="notice"><Info aria-hidden="true" /><span>المحتوى تجريبي قيد التوثيق. لا تتوفر صور موثقة أو معلومات مؤكدة عن المناطق أو الأدوات أو المواد أو خطوات العمل.</span></div>
       <section className="section" style={{ borderTop: 0, paddingTop: 36 }}>
-        <div className="section-heading"><div><span className="eyebrow">الأسماء المتاحة</span><h2>اختر حرفة لعرض بطاقة التوثيق.</h2></div></div>
+        <div className="section-heading"><div><span className="eyebrow">الحرف</span><h2>اختر حرفة للتعرّف عليها.</h2></div></div>
         <div className="filter-bar">
           <label className="search-box">
             <Search aria-hidden="true" />
@@ -240,10 +238,9 @@ function ExplorePage() {
           <label className="filter-box">
             <SlidersHorizontal aria-hidden="true" />
             <span className="visually-hidden">تصفية الحرف</span>
-            <select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)} data-testid="select-craft-filter">
+            <select value={craftFilter} onChange={(event) => setCraftFilter(event.target.value)} data-testid="select-craft-filter">
               <option value="all">كل الحرف</option>
-              <option value="experimental">قيد التوثيق</option>
-              <option value="documented">موثّقة</option>
+              {CRAFTS.map((craft) => <option value={craft.slug} key={craft.slug}>{craft.name}</option>)}
             </select>
           </label>
         </div>
@@ -254,7 +251,7 @@ function ExplorePage() {
             <span className="empty-icon"><Search aria-hidden="true" /></span>
             <h2>لا توجد حرفة بهذه المواصفات بعد</h2>
             <p>لم نعثر على حرفة تطابق البحث والتصفية. جرّب تغيير الكلمات أو اختر «كل الحرف».</p>
-            <button type="button" className="button-secondary" onClick={() => { setSearch(''); setStatusFilter('all'); }} data-testid="button-reset-craft-filter">إعادة ضبط البحث</button>
+            <button type="button" className="button-secondary" onClick={() => { setSearch(''); setCraftFilter('all'); }} data-testid="button-reset-craft-filter">إعادة ضبط البحث</button>
           </div>
         )}
       </section>
@@ -267,46 +264,78 @@ function ExplorePage() {
   );
 }
 
-function CraftDetailPage({ name }: { name: string }) {
+function CraftDetailPage({ craft }: { craft: CraftRecord }) {
   return (
     <div className="page-frame appear">
       <div style={{ paddingTop: 24 }}>
         <Link href="/explore" className="button-quiet" data-testid="link-back-explore"><ChevronLeft aria-hidden="true" /> العودة إلى استكشاف الحرف</Link>
       </div>
-      <section className="craft-detail-head">
+      <section className={`craft-detail-head craft-${craft.slug}`}>
         <div>
-          <span className="experimental-tag">محتوى تجريبي قيد التوثيق</span>
-          <h1 className="page-title">{name}</h1>
-          <p className="page-lead">المعلومة المؤكدة المتاحة هنا هي اسم الحرفة فقط. نترك بقية التفاصيل غير موثّقة إلى أن تُروى وتُراجع من أصحابها.</p>
+          <span className="eyebrow">من الحرف السعودية</span>
+          <h1 className="page-title">{craft.name}</h1>
+          <p className="page-lead">{craft.summary}</p>
         </div>
-        <div className="detail-ornament" role="img" aria-label="بديل بصري زخرفي، ليس صورة موثقة">
-          {name === 'السدو' ? <BookOpen aria-hidden="true" /> : <Leaf aria-hidden="true" />}
-        </div>
-      </section>
-      <div className="notice"><Info aria-hidden="true" /><span>بديل بصري زخرفي، وليس صورة موثقة. لا توجد في هذه البطاقة روايات أو مراجع أو نسب أو معلومات جغرافية مؤكدة.</span></div>
-      <section className="detail-section">
-        <h2>معلومات مرجعية</h2>
-        <div className="detail-fields" aria-label="المعلومات المرجعية">
-        {['المنطقة', 'الاستخدامات', 'الأدوات', 'الخامات', 'خطوات العمل'].map((label) => (
-          <div className="detail-field" key={label}><strong>{label}</strong><span>{UNKNOWN}</span></div>
-        ))}
+        <div className="detail-image-frame">
+          <img className="detail-image" src={craft.image} alt={craft.imageAlt} fetchPriority="high" />
         </div>
       </section>
       <section className="detail-section">
-        <h2>روايات المشاركين</h2>
-        <p>لا توجد روايات موثقة أو منسوبة إلى أصحابها في هذه البطاقة بعد.</p>
+        <div className="detail-section-heading">
+          <h2>المناطق المرتبطة</h2>
+          <p>أمثلة لمناطق تمارس الحرفة، وليست قائمة حصرية أو شاملة.</p>
+        </div>
+        <div className="region-list">
+          {craft.regions.map((region) => <span className="region-chip" key={region}>{region}</span>)}
+        </div>
       </section>
       <section className="detail-section">
+        <h2>الخامات والأدوات</h2>
+        <div className="detail-fields">
+          <div className="detail-field"><strong>الخامات</strong><ul>{craft.materials.map((item) => <li key={item}>{item}</li>)}</ul></div>
+          <div className="detail-field"><strong>الأدوات</strong><ul>{craft.tools.map((item) => <li key={item}>{item}</li>)}</ul></div>
+        </div>
+      </section>
+      <section className="detail-section">
+        <h2>الاستخدامات</h2>
+        <ul className="use-list">{craft.uses.map((item) => <li key={item}>{item}</li>)}</ul>
+      </section>
+      <section className="detail-section">
+        <h2>مراحل العمل</h2>
+        <ol className="craft-steps">{craft.steps.map((step) => <li key={step}>{step}</li>)}</ol>
+        <p className="method-note">{craft.methodNote}</p>
+      </section>
+      {craft.participantStories && craft.participantStories.length > 0 && (
+        <section className="detail-section">
+          <h2>روايات المشاركين</h2>
+          <div className="participant-stories">
+            {craft.participantStories.map((entry, index) => (
+              <article className="participant-story" key={`${entry.storyteller}-${index}`}>
+                <blockquote>{entry.story}</blockquote>
+                <p>رواية منسوبة إلى: {entry.storyteller}</p>
+              </article>
+            ))}
+          </div>
+          <p className="review-disclaimer">المراجعة التحريرية لا تُعد إثباتًا تاريخيًا مستقلًا.</p>
+        </section>
+      )}
+      <section className="detail-section references-section">
         <h2>المراجع</h2>
-        <p>لا تتوفر مراجع موثقة لهذه البطاقة حتى الآن.</p>
+        <ul className="reference-list">
+          {craft.references.map((reference) => (
+            <li key={reference.url}>
+              <a href={reference.url} target="_blank" rel="noreferrer">{reference.title}<ArrowLeft aria-hidden="true" /></a>
+            </li>
+          ))}
+        </ul>
       </section>
       <Link href="/document" className="button-primary" data-testid="link-detail-document"><FileText aria-hidden="true" /> أضف روايتك كتابةً</Link>
     </div>
   );
 }
 
-function SaduPage() { return <CraftDetailPage name="السدو" />; }
-function KhousPage() { return <CraftDetailPage name="صناعة الخوص" />; }
+function SaduPage() { return <CraftDetailPage craft={CRAFTS.find((craft) => craft.slug === 'sadu')!} />; }
+function KhousPage() { return <CraftDetailPage craft={CRAFTS.find((craft) => craft.slug === 'khous')!} />; }
 
 function NewDraftPage() {
   const [originalText, setOriginalText] = useState('');

@@ -32,12 +32,13 @@
 
 - Draft text and structured fields are stored separately so the original story remains editable and unchanged unless the writer edits it.
 - Drafts use the existing PostgreSQL database; no draft-list endpoint is exposed.
-- Craft facts are labeled experimental until verified; the seed interface only names السدو and صناعة الخوص.
-- App Storage, image upload, speech recognition, and AI are intentionally not enabled yet.
+- The initial السدو and صناعة الخوص catalog is bundled in one source module; there is no craft catalog table in PostgreSQL. Keep its card and detail content in sync through that shared source.
+- The three supplied craft photographs are static app assets. App Storage and participant image uploads remain disabled.
+- Speech recognition and AI are intentionally not enabled yet.
 
 ## Product
 
-The first stage supports browsing the two named crafts, viewing clearly labeled documentation placeholders, and writing, editing, and resuming a server-saved draft. Audio, AI, moderation, approval, publishing, and the regional map are not implemented yet.
+The app supports browsing the السدو and صناعة الخوص entries with their supplied descriptions, references, and photographs, plus writing, editing, and resuming a server-saved draft. Audio, AI, moderation, approval, publishing, and the regional map are not implemented yet.
 
 ## User preferences
 
