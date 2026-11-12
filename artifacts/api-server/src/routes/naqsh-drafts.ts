@@ -19,7 +19,12 @@ import {
   naqshRegionsTable,
   naqshSubmitInputSchema,
 } from "@workspace/db";
-import { requireNaqshAdmin, requireNaqshUser } from "../lib/naqsh-auth";
+import {
+  allowDraftCreate,
+  allowDraftSubmit,
+  requireNaqshAdmin,
+  requireNaqshUser,
+} from "../lib/naqsh-auth";
 import {
   normalizedNaqshFields,
   toNaqshDraftResponse,
@@ -246,6 +251,15 @@ async function ownedDraft(userId: string, id: string) {
 router.post("/naqsh/drafts", async (req, res): Promise<void> => {
   const userId = requireNaqshUser(req, res);
   if (!userId) return;
+  const guestSessionId = req.naqshGuestSession?.id;
+  if (!guestSessionId) {
+    res.status(401).json({ error: "تعذّر استعادة جلسة هذا المتصفح. أعد تحميل الصفحة." });
+    return;
+  }
+  if (!allowDraftCreate(guestSessionId)) {
+    res.status(429).json({ error: "وصلت إلى حد إنشاء المسودات لهذا المتصفح. انتظر قليلًا ثم أعد المحاولة." });
+    return;
+  }
 
   const parsed = naqshDraftInputSchema.safeParse(req.body);
   if (!parsed.success) {
@@ -334,6 +348,15 @@ router.patch("/naqsh/drafts/:id", async (req, res): Promise<void> => {
 router.post("/naqsh/drafts/:id/submit", async (req, res): Promise<void> => {
   const userId = requireNaqshUser(req, res);
   if (!userId) return;
+  const guestSessionId = req.naqshGuestSession?.id;
+  if (!guestSessionId) {
+    res.status(401).json({ error: "تعذّر استعادة جلسة هذا المتصفح. أعد تحميل الصفحة." });
+    return;
+  }
+  if (!allowDraftSubmit(guestSessionId)) {
+    res.status(429).json({ error: "وصلت إلى حد الإرسال لهذا المتصفح. انتظر قليلًا ثم أعد المحاولة." });
+    return;
+  }
 
   const id = z.string().uuid().safeParse(req.params.id);
   const consent = naqshSubmitInputSchema.safeParse(req.body);

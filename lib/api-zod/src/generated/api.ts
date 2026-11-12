@@ -18,13 +18,44 @@ export const HealthCheckResponse = zod.object({
 
 
 /**
- * @summary Get the signed-in Naqsh user
+ * @summary Get this browser's Naqsh session
  */
 export const GetNaqshMeResponse = zod.object({
-  "userId": zod.string(),
-  "role": zod.enum(['contributor', 'admin']),
+  "sessionId": zod.string(),
+  "role": zod.enum(['guest', 'admin']),
   "adminSetupRequired": zod.boolean()
 })
+
+
+/**
+ * @summary Check whether the team review session is configured and active
+ */
+export const GetNaqshAdminStatusResponse = zod.object({
+  "configured": zod.boolean(),
+  "authenticated": zod.boolean()
+})
+
+
+/**
+ * @summary Start an administrator session using the team code
+ */
+export const loginNaqshAdminBodyCodeMax = 512;
+
+
+
+export const LoginNaqshAdminBody = zod.object({
+  "code": zod.string().min(1).max(loginNaqshAdminBodyCodeMax)
+})
+
+export const LoginNaqshAdminResponse = zod.object({
+  "authenticated": zod.boolean()
+})
+
+
+/**
+ * @summary End the current administrator session
+ */
+export const LogoutNaqshAdminResponse = zod.unknown()
 
 
 /**
@@ -344,7 +375,7 @@ export const CreateNaqshDraftResponse = zod.object({
 
 
 /**
- * @summary List the signed-in user's drafts and submissions
+ * @summary List drafts and submissions owned by this browser
  */
 export const listMyNaqshDraftsResponseFieldsCraftNameMax = 160;
 
@@ -400,7 +431,7 @@ export const ListMyNaqshDraftsResponse = zod.array(ListMyNaqshDraftsResponseItem
 
 
 /**
- * @summary Retrieve an owned draft or submission
+ * @summary Retrieve a draft or submission owned by this browser
  */
 export const GetNaqshDraftParams = zod.object({
   "id": zod.coerce.string().uuid()
@@ -459,7 +490,7 @@ export const GetNaqshDraftResponse = zod.object({
 
 
 /**
- * @summary Save changes to an owned draft
+ * @summary Save changes to a draft owned by this browser
  */
 export const UpdateNaqshDraftParams = zod.object({
   "id": zod.coerce.string().uuid()

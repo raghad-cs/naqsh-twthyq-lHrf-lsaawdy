@@ -8,7 +8,7 @@
 import type { NaqshUserRole } from './naqshUserRole';
 
 export interface NaqshUser {
-  userId: string;
+  sessionId: string;
   role: NaqshUserRole;
   adminSetupRequired: boolean;
 }

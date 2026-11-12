@@ -10,6 +10,6 @@ export type NaqshUserRole = typeof NaqshUserRole[keyof typeof NaqshUserRole];
 
 
 export const NaqshUserRole = {
-  contributor: 'contributor',
+  guest: 'guest',
   admin: 'admin',
 } as const;

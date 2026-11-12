@@ -5,6 +5,23 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+export interface NaqshAdminStatus {
+  configured: boolean;
+  authenticated: boolean;
+}
+
+export interface NaqshAdminLogin {
+  /**
+     * @minLength 1
+     * @maxLength 512
+     */
+  code: string;
+}
+
+export interface NaqshAdminLoginResult {
+  authenticated: boolean;
+}
+
 export interface HealthStatus {
   status: string;
 }
@@ -79,12 +96,12 @@ export type NaqshUserRole = typeof NaqshUserRole[keyof typeof NaqshUserRole];
 
 
 export const NaqshUserRole = {
-  contributor: 'contributor',
+  guest: 'guest',
   admin: 'admin',
 } as const;
 
 export interface NaqshUser {
-  userId: string;
+  sessionId: string;
   role: NaqshUserRole;
   adminSetupRequired: boolean;
 }

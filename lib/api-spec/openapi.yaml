@@ -30,18 +30,62 @@ paths:
     get:
       operationId: getNaqshMe
       tags: [naqsh]
-      summary: Get the signed-in Naqsh user
+      summary: Get this browser's Naqsh session
       security:
-        - ClerkSession: []
+        - GuestSession: []
       responses:
         "200":
-          description: Signed-in user and application role
+          description: Guest session and administrator-session state
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/NaqshUser"
+  /naqsh/admin/status:
+    get:
+      operationId: getNaqshAdminStatus
+      tags: [naqsh]
+      summary: Check whether the team review session is configured and active
+      responses:
+        "200":
+          description: Configuration and session status only; no secret is returned
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NaqshAdminStatus"
+  /naqsh/admin/login:
+    post:
+      operationId: loginNaqshAdmin
+      tags: [naqsh]
+      summary: Start an administrator session using the team code
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NaqshAdminLogin"
+      responses:
+        "200":
+          description: Administrator session cookie was issued
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NaqshAdminLoginResult"
         "401":
-          description: Sign-in required
+          description: Invalid team code
+        "429":
+          description: Too many attempts
+        "503":
+          description: Administrator code is not configured
+  /naqsh/admin/logout:
+    post:
+      operationId: logoutNaqshAdmin
+      tags: [naqsh]
+      summary: End the current administrator session
+      security:
+        - AdminSession: []
+      responses:
+        "200":
+          description: Administrator session ended
   /naqsh/regions:
     get:
       operationId: listNaqshRegions
@@ -85,7 +129,7 @@ paths:
       tags: [naqsh]
       summary: Create a craft in the catalog
       security:
-        - ClerkSession: []
+        - AdminSession: []
       requestBody:
         required: true
         content:
@@ -100,7 +144,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/NaqshCraft"
         "401":
-          description: Sign-in required
+          description: Administrator session required
         "403":
           description: Administrator permission required
   /naqsh/crafts/{slug}:
@@ -131,7 +175,7 @@ paths:
       tags: [naqsh]
       summary: List all catalog crafts for an administrator
       security:
-        - ClerkSession: []
+        - AdminSession: []
       responses:
         "200":
           description: Public and private craft records
@@ -140,7 +184,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/NaqshCraftList"
         "401":
-          description: Sign-in required
+          description: Administrator session required
         "403":
           description: Administrator permission required
   /naqsh/drafts:
@@ -149,7 +193,7 @@ paths:
       tags: [naqsh]
       summary: Create a documentation draft
       security:
-        - ClerkSession: []
+        - GuestSession: []
       requestBody:
         required: true
         content:
@@ -164,31 +208,31 @@ paths:
               schema:
                 $ref: "#/components/schemas/NaqshDraft"
         "401":
-          description: Sign-in required
+          description: Guest session required
         "400":
           description: Invalid draft
     get:
       operationId: listMyNaqshDrafts
       tags: [naqsh]
-      summary: List the signed-in user's drafts and submissions
+      summary: List drafts and submissions owned by this browser
       security:
-        - ClerkSession: []
+        - GuestSession: []
       responses:
         "200":
-          description: Only the signed-in user's records
+          description: Only records owned by the current guest session
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/NaqshDraftList"
         "401":
-          description: Sign-in required
+          description: Guest session required
   /naqsh/drafts/{id}:
     get:
       operationId: getNaqshDraft
       tags: [naqsh]
-      summary: Retrieve an owned draft or submission
+      summary: Retrieve a draft or submission owned by this browser
       security:
-        - ClerkSession: []
+        - GuestSession: []
       parameters:
         - name: id
           in: path
@@ -206,15 +250,15 @@ paths:
         "404":
           description: Record not found
         "401":
-          description: Sign-in required
+          description: Guest session required
         "403":
-          description: Record belongs to another user
+          description: Record belongs to another browser session
     patch:
       operationId: updateNaqshDraft
       tags: [naqsh]
-      summary: Save changes to an owned draft
+      summary: Save changes to a draft owned by this browser
       security:
-        - ClerkSession: []
+        - GuestSession: []
       parameters:
         - name: id
           in: path
@@ -240,16 +284,16 @@ paths:
         "404":
           description: Draft not found
         "401":
-          description: Sign-in required
+          description: Guest session required
         "403":
-          description: Draft belongs to another user or is no longer editable
+          description: Draft belongs to another browser session or is no longer editable
   /naqsh/drafts/{id}/submit:
     post:
       operationId: submitNaqshDraft
       tags: [naqsh]
       summary: Submit a draft for team review
       security:
-        - ClerkSession: []
+        - GuestSession: []
       parameters:
         - name: id
           in: path
@@ -273,16 +317,16 @@ paths:
         "400":
           description: Missing required fields or consent
         "401":
-          description: Sign-in required
+          description: Guest session required
         "403":
-          description: Draft belongs to another user or cannot be submitted
+          description: Draft belongs to another browser session or cannot be submitted
   /naqsh/admin/submissions:
     get:
       operationId: listNaqshSubmissions
       tags: [naqsh]
       summary: List submissions for team review
       security:
-        - ClerkSession: []
+        - AdminSession: []
       parameters:
         - name: status
           in: query
@@ -298,7 +342,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/NaqshDraftList"
         "401":
-          description: Sign-in required
+          description: Administrator session required
         "403":
           description: Administrator permission required
   /naqsh/admin/submissions/{id}/review:
@@ -307,7 +351,7 @@ paths:
       tags: [naqsh]
       summary: Review or edit a submission
       security:
-        - ClerkSession: []
+        - AdminSession: []
       parameters:
         - name: id
           in: path
@@ -331,7 +375,7 @@ paths:
         "400":
           description: Invalid review action
         "401":
-          description: Sign-in required
+          description: Administrator session required
         "403":
           description: Administrator permission required
         "404":
@@ -355,7 +399,7 @@ paths:
       tags: [naqsh]
       summary: Extract only user-provided details and ask one follow-up
       security:
-        - ClerkSession: []
+        - GuestSession: []
       requestBody:
         required: true
         content:
@@ -370,7 +414,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/NaqshAssistantOutput"
         "401":
-          description: Sign-in required
+          description: Guest session required
         "503":
           description: Assistant is not enabled
   /naqsh/transcription/status:
@@ -392,7 +436,7 @@ paths:
       tags: [naqsh]
       summary: Transcribe a stopped recording or supported audio file
       security:
-        - ClerkSession: []
+        - GuestSession: []
       requestBody:
         required: true
         content:
@@ -409,7 +453,7 @@ paths:
         "400":
           description: Unsupported or empty audio
         "401":
-          description: Sign-in required
+          description: Guest session required
         "413":
           description: Audio exceeds 25 MB
         "422":
@@ -418,11 +462,38 @@ paths:
           description: Transcription is not enabled
 components:
   securitySchemes:
-    ClerkSession:
+    GuestSession:
       type: apiKey
       in: cookie
-      name: __session
+      name: naqsh_guest
+    AdminSession:
+      type: apiKey
+      in: cookie
+      name: naqsh_admin
   schemas:
+    NaqshAdminStatus:
+      type: object
+      properties:
+        configured:
+          type: boolean
+        authenticated:
+          type: boolean
+      required: [configured, authenticated]
+    NaqshAdminLogin:
+      type: object
+      additionalProperties: false
+      properties:
+        code:
+          type: string
+          minLength: 1
+          maxLength: 512
+      required: [code]
+    NaqshAdminLoginResult:
+      type: object
+      properties:
+        authenticated:
+          type: boolean
+      required: [authenticated]
     HealthStatus:
       type: object
       properties:
@@ -518,14 +589,14 @@ components:
     NaqshUser:
       type: object
       properties:
-        userId:
+        sessionId:
           type: string
         role:
           type: string
-          enum: [contributor, admin]
+          enum: [guest, admin]
         adminSetupRequired:
           type: boolean
-      required: [userId, role, adminSetupRequired]
+      required: [sessionId, role, adminSetupRequired]
     NaqshRegion:
       type: object
       properties:

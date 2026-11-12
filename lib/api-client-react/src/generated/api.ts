@@ -28,6 +28,9 @@ import type {
   HealthStatus,
   ListNaqshCraftsParams,
   ListNaqshSubmissionsParams,
+  NaqshAdminLogin,
+  NaqshAdminLoginResult,
+  NaqshAdminStatus,
   NaqshAssistantInput,
   NaqshAssistantOutput,
   NaqshCraft,
@@ -183,7 +186,7 @@ export const getGetNaqshMeUrl = () => {
 }
 
 /**
- * @summary Get the signed-in Naqsh user
+ * @summary Get this browser's Naqsh session
  */
 export const getNaqshMe = async ( options?: Parameters<typeof customFetch>[1]): Promise<NaqshUser> => {
 
@@ -207,7 +210,7 @@ export const getGetNaqshMeQueryKey = () => {
     }
 
 
-export const getGetNaqshMeQueryOptions = <TData = Awaited<ReturnType<typeof getNaqshMe>>, TError = ErrorType<void>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getNaqshMe>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+export const getGetNaqshMeQueryOptions = <TData = Awaited<ReturnType<typeof getNaqshMe>>, TError = ErrorType<unknown>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getNaqshMe>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -226,10 +229,10 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 }
 
 export type GetNaqshMeQueryResult = NonNullable<Awaited<ReturnType<typeof getNaqshMe>>>
-export type GetNaqshMeQueryError = ErrorType<void>
+export type GetNaqshMeQueryError = ErrorType<unknown>
 
 
-export function useGetNaqshMe<TData = Awaited<ReturnType<typeof getNaqshMe>>, TError = ErrorType<void>>(
+export function useGetNaqshMe<TData = Awaited<ReturnType<typeof getNaqshMe>>, TError = ErrorType<unknown>>(
   options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getNaqshMe>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof getNaqshMe>>,
@@ -239,7 +242,7 @@ export function useGetNaqshMe<TData = Awaited<ReturnType<typeof getNaqshMe>>, TE
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useGetNaqshMe<TData = Awaited<ReturnType<typeof getNaqshMe>>, TError = ErrorType<void>>(
+export function useGetNaqshMe<TData = Awaited<ReturnType<typeof getNaqshMe>>, TError = ErrorType<unknown>>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getNaqshMe>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof getNaqshMe>>,
@@ -249,15 +252,15 @@ export function useGetNaqshMe<TData = Awaited<ReturnType<typeof getNaqshMe>>, TE
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useGetNaqshMe<TData = Awaited<ReturnType<typeof getNaqshMe>>, TError = ErrorType<void>>(
+export function useGetNaqshMe<TData = Awaited<ReturnType<typeof getNaqshMe>>, TError = ErrorType<unknown>>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getNaqshMe>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
- * @summary Get the signed-in Naqsh user
+ * @summary Get this browser's Naqsh session
  */
 
-export function useGetNaqshMe<TData = Awaited<ReturnType<typeof getNaqshMe>>, TError = ErrorType<void>>(
+export function useGetNaqshMe<TData = Awaited<ReturnType<typeof getNaqshMe>>, TError = ErrorType<unknown>>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getNaqshMe>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
@@ -274,6 +277,269 @@ export function useGetNaqshMe<TData = Awaited<ReturnType<typeof getNaqshMe>>, TE
 
 
 
+
+export const getGetNaqshAdminStatusUrl = () => {
+
+
+
+
+  return `/api/naqsh/admin/status`
+}
+
+/**
+ * @summary Check whether the team review session is configured and active
+ */
+export const getNaqshAdminStatus = async ( options?: Parameters<typeof customFetch>[1]): Promise<NaqshAdminStatus> => {
+
+  return customFetch<NaqshAdminStatus>(getGetNaqshAdminStatusUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetNaqshAdminStatusQueryKey = () => {
+    return [
+    `/api/naqsh/admin/status`
+    ] as const;
+    }
+
+
+export const getGetNaqshAdminStatusQueryOptions = <TData = Awaited<ReturnType<typeof getNaqshAdminStatus>>, TError = ErrorType<unknown>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getNaqshAdminStatus>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetNaqshAdminStatusQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getNaqshAdminStatus>>> = ({ signal }) => getNaqshAdminStatus({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getNaqshAdminStatus>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetNaqshAdminStatusQueryResult = NonNullable<Awaited<ReturnType<typeof getNaqshAdminStatus>>>
+export type GetNaqshAdminStatusQueryError = ErrorType<unknown>
+
+
+export function useGetNaqshAdminStatus<TData = Awaited<ReturnType<typeof getNaqshAdminStatus>>, TError = ErrorType<unknown>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getNaqshAdminStatus>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getNaqshAdminStatus>>,
+          TError,
+          Awaited<ReturnType<typeof getNaqshAdminStatus>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetNaqshAdminStatus<TData = Awaited<ReturnType<typeof getNaqshAdminStatus>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getNaqshAdminStatus>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getNaqshAdminStatus>>,
+          TError,
+          Awaited<ReturnType<typeof getNaqshAdminStatus>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetNaqshAdminStatus<TData = Awaited<ReturnType<typeof getNaqshAdminStatus>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getNaqshAdminStatus>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Check whether the team review session is configured and active
+ */
+
+export function useGetNaqshAdminStatus<TData = Awaited<ReturnType<typeof getNaqshAdminStatus>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getNaqshAdminStatus>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetNaqshAdminStatusQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getLoginNaqshAdminUrl = () => {
+
+
+
+
+  return `/api/naqsh/admin/login`
+}
+
+/**
+ * @summary Start an administrator session using the team code
+ */
+export const loginNaqshAdmin = async (naqshAdminLogin: NaqshAdminLogin, options?: Parameters<typeof customFetch>[1]): Promise<NaqshAdminLoginResult> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<NaqshAdminLoginResult>(getLoginNaqshAdminUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(naqshAdminLogin)
+  }
+);}
+
+
+
+
+
+export const getLoginNaqshAdminMutationKey = () => ['loginNaqshAdmin'] as const;
+
+export const getLoginNaqshAdminMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof loginNaqshAdmin>>, TError,LoginNaqshAdminMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof loginNaqshAdmin>>, TError,LoginNaqshAdminMutationVariables, TContext> => {
+
+const mutationKey = getLoginNaqshAdminMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof loginNaqshAdmin>>, LoginNaqshAdminMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  loginNaqshAdmin(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type LoginNaqshAdminMutationResult = NonNullable<Awaited<ReturnType<typeof loginNaqshAdmin>>>
+    export type LoginNaqshAdminMutationBody = BodyType<NaqshAdminLogin>
+    export type LoginNaqshAdminMutationError = ErrorType<void>
+    export type LoginNaqshAdminMutationVariables = {data: BodyType<NaqshAdminLogin>}
+
+    /**
+ * @summary Start an administrator session using the team code
+ */
+export const useLoginNaqshAdmin = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof loginNaqshAdmin>>, TError,LoginNaqshAdminMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof loginNaqshAdmin>>,
+        TError,
+        LoginNaqshAdminMutationVariables,
+        TContext
+      > => {
+      return useMutation(getLoginNaqshAdminMutationOptions(options), queryClient);
+    }
+
+export const getLogoutNaqshAdminUrl = () => {
+
+
+
+
+  return `/api/naqsh/admin/logout`
+}
+
+/**
+ * @summary End the current administrator session
+ */
+export const logoutNaqshAdmin = async ( options?: Parameters<typeof customFetch>[1]): Promise<void> => {
+
+  return customFetch<void>(getLogoutNaqshAdminUrl(),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getLogoutNaqshAdminMutationKey = () => ['logoutNaqshAdmin'] as const;
+
+export const getLogoutNaqshAdminMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof logoutNaqshAdmin>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof logoutNaqshAdmin>>, TError,void, TContext> => {
+
+const mutationKey = getLogoutNaqshAdminMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof logoutNaqshAdmin>>, void> = () => {
+
+
+          return  logoutNaqshAdmin(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type LogoutNaqshAdminMutationResult = NonNullable<Awaited<ReturnType<typeof logoutNaqshAdmin>>>
+
+    export type LogoutNaqshAdminMutationError = ErrorType<unknown>
+
+
+    /**
+ * @summary End the current administrator session
+ */
+export const useLogoutNaqshAdmin = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof logoutNaqshAdmin>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof logoutNaqshAdmin>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getLogoutNaqshAdminMutationOptions(options), queryClient);
+    }
 
 export const getListNaqshRegionsUrl = () => {
 
@@ -871,7 +1137,7 @@ export const getListMyNaqshDraftsUrl = () => {
 }
 
 /**
- * @summary List the signed-in user's drafts and submissions
+ * @summary List drafts and submissions owned by this browser
  */
 export const listMyNaqshDrafts = async ( options?: Parameters<typeof customFetch>[1]): Promise<NaqshDraftList> => {
 
@@ -942,7 +1208,7 @@ export function useListMyNaqshDrafts<TData = Awaited<ReturnType<typeof listMyNaq
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
- * @summary List the signed-in user's drafts and submissions
+ * @summary List drafts and submissions owned by this browser
  */
 
 export function useListMyNaqshDrafts<TData = Awaited<ReturnType<typeof listMyNaqshDrafts>>, TError = ErrorType<void>>(
@@ -972,7 +1238,7 @@ export const getGetNaqshDraftUrl = (id: string,) => {
 }
 
 /**
- * @summary Retrieve an owned draft or submission
+ * @summary Retrieve a draft or submission owned by this browser
  */
 export const getNaqshDraft = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<NaqshDraft> => {
 
@@ -1043,7 +1309,7 @@ export function useGetNaqshDraft<TData = Awaited<ReturnType<typeof getNaqshDraft
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
- * @summary Retrieve an owned draft or submission
+ * @summary Retrieve a draft or submission owned by this browser
  */
 
 export function useGetNaqshDraft<TData = Awaited<ReturnType<typeof getNaqshDraft>>, TError = ErrorType<void>>(
@@ -1073,7 +1339,7 @@ export const getUpdateNaqshDraftUrl = (id: string,) => {
 }
 
 /**
- * @summary Save changes to an owned draft
+ * @summary Save changes to a draft owned by this browser
  */
 export const updateNaqshDraft = async (id: string,
     naqshDraftInput: NaqshDraftInput, options?: Parameters<typeof customFetch>[1]): Promise<NaqshDraft> => {
@@ -1140,7 +1406,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type UpdateNaqshDraftMutationVariables = {id: string;data: BodyType<NaqshDraftInput>}
 
     /**
- * @summary Save changes to an owned draft
+ * @summary Save changes to a draft owned by this browser
  */
 export const useUpdateNaqshDraft = <TError = ErrorType<void>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateNaqshDraft>>, TError,UpdateNaqshDraftMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
