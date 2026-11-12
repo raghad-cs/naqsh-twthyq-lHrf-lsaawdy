@@ -41,7 +41,7 @@ const QUESTIONS: Array<{ key: keyof NaqshDraftFields; title: string; prompt: str
 ];
 const imageFor = (slug: string, apiImage?: string) => CRAFTS.find((craft) => craft.slug === slug)?.image || apiImage?.trim() || '';
 const altFor = (slug: string, apiAlt?: string) => CRAFTS.find((craft) => craft.slug === slug)?.imageAlt || apiAlt || 'صورة لحرفة من الحرف السعودية';
-const GENERATED_CRAFT_IMAGES = new Set(['madinah-rowashin', 'asir-wood-tar', 'northern-kohl', 'northern-henna']);
+const GENERATED_CRAFT_IMAGES = new Set(['madinah-rowashin', 'asir-wood-tar', 'northern-kohl', 'northern-henna', 'najran-hubar', 'baha-janabi']);
 const emptyValue = (value: string) => value.trim() || UNKNOWN;
 
 function App() {
