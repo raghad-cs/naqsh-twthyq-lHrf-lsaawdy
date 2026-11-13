@@ -15,9 +15,6 @@ import {
   naqshSubmitInputSchema,
 } from "@workspace/db";
 import {
-  allowDraftCreate,
-  allowDraftSubmit,
-  allowNaqshTranscription,
   requireNaqshAdmin,
   requireNaqshUser,
 } from "../lib/naqsh-auth";
@@ -35,7 +32,11 @@ import {
   runAssistantTurn,
 } from "../lib/naqsh-assistant-turn";
 import { AudioPreparationError, prepareNaqshAudio } from "../lib/naqsh-audio";
-import { AssistantBudget, AssistantTurnCache, assistantFingerprint } from "../lib/naqsh-assistant-guard";
+import { AssistantTurnCache, assistantFingerprint } from "../lib/naqsh-assistant-guard";
+import {
+  naqshProviderFailure,
+  naqshProviderFailureMessage,
+} from "../lib/naqsh-provider-error";
 
 const router: IRouter = Router();
 const UNKNOWN = "غير موثّق";
@@ -43,7 +44,6 @@ const MAX_AUDIO_BYTES = 25 * 1024 * 1024;
 const MAX_AUDIO_SECONDS = 120;
 const audioRequestsInFlight = new Set<string>();
 const assistantRequestsInFlight = new Set<string>();
-const assistantBudget = new AssistantBudget();
 const assistantTurns = new AssistantTurnCache<Awaited<ReturnType<typeof runAssistantTurn>>>();
 
 const assistantInputSchema = z
@@ -184,13 +184,8 @@ async function ownedDraft(userId: string, id: string) {
 router.post("/naqsh/drafts", async (req, res): Promise<void> => {
   const userId = requireNaqshUser(req, res);
   if (!userId) return;
-  const guestSessionId = req.naqshGuestSession?.id;
-  if (!guestSessionId) {
+  if (!req.naqshGuestSession?.id) {
     res.status(401).json({ error: "تعذّر استعادة جلسة هذا المتصفح. أعد تحميل الصفحة." });
-    return;
-  }
-  if (!allowDraftCreate(guestSessionId)) {
-    res.status(429).json({ error: "وصلت إلى حد بدء التوثيق لهذا المتصفح. انتظر قليلًا ثم أعد المحاولة." });
     return;
   }
 
@@ -281,13 +276,8 @@ router.patch("/naqsh/drafts/:id", async (req, res): Promise<void> => {
 router.post("/naqsh/drafts/:id/submit", async (req, res): Promise<void> => {
   const userId = requireNaqshUser(req, res);
   if (!userId) return;
-  const guestSessionId = req.naqshGuestSession?.id;
-  if (!guestSessionId) {
+  if (!req.naqshGuestSession?.id) {
     res.status(401).json({ error: "تعذّر استعادة جلسة هذا المتصفح. أعد تحميل الصفحة." });
-    return;
-  }
-  if (!allowDraftSubmit(guestSessionId)) {
-    res.status(429).json({ error: "وصلت إلى حد الإرسال لهذا المتصفح. انتظر قليلًا ثم أعد المحاولة." });
     return;
   }
 
@@ -470,15 +460,6 @@ router.post("/naqsh/assistant/next-question", async (req, res): Promise<void> =>
     }
 
     const firstQuestion = parsed.data.currentQuestionKey === null;
-    const allowance = assistantBudget.consume(userId, draft.id);
-    if (!allowance.allowed) {
-      res.setHeader("Retry-After", String(allowance.retryAfterSeconds));
-      res.status(429).json({
-        error: `وصلت إلى الحد المؤقت لطلبات المساعد. يمكنك إعادة المحاولة بعد ${allowance.retryAfterSeconds} ثانية، أو متابعة الأسئلة المحفوظة يدويًا دون إعادة التسجيل أو التحويل.`,
-      });
-      return;
-    }
-
     const regions = await db
       .select({ slug: naqshRegionsTable.slug, name: naqshRegionsTable.name })
       .from(naqshRegionsTable)
@@ -527,9 +508,21 @@ router.post("/naqsh/assistant/next-question", async (req, res): Promise<void> =>
         : "لم يصل رد صالح. بقيت معلومات البطاقة كما هي." });
       return;
     }
-    const providerStatus = error && typeof error === "object" && "status" in error
-      && typeof error.status === "number" ? error.status : undefined;
-    req.log.warn({ providerStatus }, "Naqsh assistant request failed");
+    const providerFailure = naqshProviderFailure(error);
+    req.log.warn({
+      stage: "provider_request",
+      providerStatus: providerFailure.status,
+      providerCode: providerFailure.code,
+      providerType: providerFailure.type,
+      retryAfterSeconds: providerFailure.retryAfterSeconds,
+    }, "Naqsh assistant request failed");
+    if (providerFailure.status === 429) {
+      if (providerFailure.retryAfterSeconds) {
+        res.setHeader("Retry-After", String(providerFailure.retryAfterSeconds));
+      }
+      res.status(429).json({ error: naqshProviderFailureMessage(providerFailure, "المساعد") });
+      return;
+    }
     res.status(502).json({ error: "تعذّر الاتصال بخدمة المساعد. لم تتغير القصة الأصلية." });
   } finally {
     assistantRequestsInFlight.delete(lockKey);
@@ -637,13 +630,6 @@ router.post("/naqsh/transcription", async (req, res): Promise<void> => {
       const providerAudio = prepared.buffer;
       const providerFormat = prepared.format;
 
-      if (!allowNaqshTranscription(userId)) {
-        res.status(429).json({
-          error: "وصلت إلى الحد المؤقت لطلبات تحويل الصوت. بقي التسجيل محفوظًا؛ يمكنك المحاولة لاحقًا أو متابعة الكتابة.",
-        });
-        return;
-      }
-
       stage = "provider_request";
       req.log.info({
         stage,
@@ -672,11 +658,27 @@ router.post("/naqsh/transcription", async (req, res): Promise<void> => {
       }
       res.json({ text: text.slice(0, 12000) });
     } catch (error) {
+      const providerFailure = stage === "provider_request"
+        ? naqshProviderFailure(error)
+        : { status: undefined, code: undefined, type: undefined, retryAfterSeconds: undefined };
       req.log.warn({
         stage,
         ...uploadMetadata,
         ...safeAudioErrorMetadata(error),
+        providerStatus: providerFailure.status,
+        providerCode: providerFailure.code,
+        providerType: providerFailure.type,
+        retryAfterSeconds: providerFailure.retryAfterSeconds,
       }, "Naqsh transcription failed");
+      if (providerFailure.status === 429) {
+        if (providerFailure.retryAfterSeconds) {
+          res.setHeader("Retry-After", String(providerFailure.retryAfterSeconds));
+        }
+        res.status(429).json({
+          error: naqshProviderFailureMessage(providerFailure, "تحويل الصوت"),
+        });
+        return;
+      }
       res.status(502).json({ error: "تعذّر تحويل الصوت الآن. بقي التسجيل في جهازك." });
     } finally {
       audioRequestsInFlight.delete(lockKey);

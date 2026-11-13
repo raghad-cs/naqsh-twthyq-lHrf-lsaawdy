@@ -455,7 +455,7 @@ paths:
         "401":
           description: Guest session required
         "429":
-          description: Per-session assistant request limit reached
+          description: The upstream AI provider rejected the request; no automatic retry is performed
         "503":
           description: Assistant is not enabled
   /naqsh/transcription/status:
@@ -500,7 +500,7 @@ paths:
         "422":
           description: Audio duration could not be verified or exceeds two minutes
         "429":
-          description: Per-session transcription request limit reached
+          description: The upstream transcription provider rejected the request; no automatic retry is performed
         "503":
           description: Transcription is not enabled
 components:

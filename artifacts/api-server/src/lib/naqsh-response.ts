@@ -21,18 +21,21 @@ export function normalizedNaqshFields(
     value && typeof value === "object"
       ? (value as Record<string, unknown>)
       : {};
-  const stringValue = (key: string, maxLength: number) =>
-    typeof stored[key] === "string"
-      ? stored[key].trim().slice(0, maxLength)
-      : "";
+  const stringValue = (key: string, maxLength: number) => {
+    if (typeof stored[key] !== "string") return "";
+    const normalized = stored[key].trim();
+    if (!normalized || /^(?:null|undefined)$/i.test(normalized)) return "";
+    return normalized.slice(0, maxLength);
+  };
 
   const regionSlug = stored.adminRegionSlug;
+  const normalizedRegionSlug = typeof regionSlug === "string" ? regionSlug.trim() : "";
   return {
     craftName: stringValue("craftName", 160),
     region: stringValue("region", 120),
     adminRegionSlug:
-      typeof regionSlug === "string" && regionSlug.length <= 60
-        ? regionSlug
+      normalizedRegionSlug && !/^(?:null|undefined)$/i.test(normalizedRegionSlug) && normalizedRegionSlug.length <= 60
+        ? normalizedRegionSlug
         : null,
     locality: stringValue("locality", 120),
     knowledgeHolderName: stringValue("knowledgeHolderName", 160),

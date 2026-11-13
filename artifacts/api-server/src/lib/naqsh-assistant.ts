@@ -64,7 +64,9 @@ export const assistantResponseFormat = {
 } as const;
 
 function hasValue(value: unknown): value is string {
-  return typeof value === "string" && value.trim().length > 0;
+  return typeof value === "string"
+    && value.trim().length > 0
+    && !/^(?:null|undefined)$/i.test(value.trim());
 }
 
 export function assistantFieldIsAnswered(

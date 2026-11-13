@@ -16,13 +16,6 @@ const ADMIN_SESSION_MS = 8 * 60 * 60 * 1000;
 const ADMIN_CODE_MIN_LENGTH = 24;
 const ADMIN_ATTEMPT_WINDOW_MS = 15 * 60 * 1000;
 const ADMIN_MAX_ATTEMPTS = 5;
-const DRAFT_CREATE_WINDOW_MS = 60 * 60 * 1000;
-const DRAFT_CREATE_MAX = 10;
-const NAQSH_TRANSCRIPTION_WINDOW_MS = 60 * 60 * 1000;
-const NAQSH_TRANSCRIPTION_MAX = 1;
-const NAQSH_TRANSCRIPTION_GLOBAL_MAX = 1;
-const SUBMIT_WINDOW_MS = 15 * 60 * 1000;
-const SUBMIT_MAX = 3;
 
 type GuestSession = { id: string };
 type AdminSession = { id: string };
@@ -36,8 +29,6 @@ declare global {
   }
 }
 
-type AttemptWindow = { count: number; expiresAt: number };
-const actionAttempts = new Map<string, AttemptWindow>();
 let lastExpiredSessionCleanup = 0;
 
 function hashToken(token: string) {
@@ -297,48 +288,6 @@ export async function clearAdminLoginFailures(req: Request) {
   await db
     .delete(naqshAdminLoginAttemptsTable)
     .where(eq(naqshAdminLoginAttemptsTable.ipHash, requestAddressHash(req)));
-}
-
-function consumeActionLimit(
-  key: string,
-  max: number,
-  windowMs: number,
-) {
-  const now = Date.now();
-  if (actionAttempts.size > 1000) {
-    for (const [storedKey, state] of actionAttempts) {
-      if (state.expiresAt <= now) actionAttempts.delete(storedKey);
-    }
-  }
-  const existing = actionAttempts.get(key);
-  if (!existing || existing.expiresAt <= now) {
-    actionAttempts.set(key, { count: 1, expiresAt: now + windowMs });
-    return true;
-  }
-  if (existing.count >= max) return false;
-  existing.count += 1;
-  return true;
-}
-
-export function allowDraftCreate(sessionId: string) {
-  return consumeActionLimit(`draft-create:${sessionId}`, DRAFT_CREATE_MAX, DRAFT_CREATE_WINDOW_MS);
-}
-
-export function allowDraftSubmit(sessionId: string) {
-  return consumeActionLimit(`draft-submit:${sessionId}`, SUBMIT_MAX, SUBMIT_WINDOW_MS);
-}
-
-export function allowNaqshTranscription(sessionId: string) {
-  const sessionAllowed = consumeActionLimit(
-    `naqsh-transcription:${sessionId}`,
-    NAQSH_TRANSCRIPTION_MAX,
-    NAQSH_TRANSCRIPTION_WINDOW_MS,
-  );
-  return sessionAllowed && consumeActionLimit(
-    "naqsh-transcription:global",
-    NAQSH_TRANSCRIPTION_GLOBAL_MAX,
-    NAQSH_TRANSCRIPTION_WINDOW_MS,
-  );
 }
 
 export function requireNaqshUser(req: Request, res: Response): string | null {
