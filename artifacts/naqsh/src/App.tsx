@@ -156,19 +156,27 @@ const ACCEPTED_AUDIO_EXTENSIONS = new Set(['wav', 'mp3', 'webm', 'ogg', 'mp4', '
 function AudioCapture({
   storageKey,
   isReady,
-  statusMessage,
   statusLoading,
   statusError,
   onTranscript,
   onHasAudio,
+  onBusyChange,
+  onStorageError,
+  onSwitchToWriting,
+  showWritingSwitch = false,
+  active = true,
 }: {
   storageKey: string;
   isReady: boolean;
-  statusMessage?: string;
   statusLoading: boolean;
   statusError: boolean;
   onTranscript: (text: string) => boolean | void;
   onHasAudio?: (hasAudio: boolean) => void;
+  onBusyChange?: (busy: boolean) => void;
+  onStorageError?: (message: string) => void;
+  onSwitchToWriting?: () => void;
+  showWritingSwitch?: boolean;
+  active?: boolean;
 }) {
   const [audioBlob, setAudioBlob] = useState<Blob | null>(null);
   const [fileName, setFileName] = useState('');
@@ -179,6 +187,7 @@ function AudioCapture({
   const [transcript, setTranscript] = useState('');
   const recorder = useRef<MediaRecorder | null>(null);
   const stream = useRef<MediaStream | null>(null);
+  const activeRef = useRef(active);
   const chunks = useRef<Blob[]>([]);
   const startedAt = useRef(0);
   const requestInFlight = useRef(false);
@@ -211,6 +220,10 @@ function AudioCapture({
     if (recorder.current?.state === 'recording') recorder.current.stop();
     stream.current?.getTracks().forEach((track) => track.stop());
   }, []);
+  useEffect(() => {
+    activeRef.current = active;
+    if (!active && recorder.current?.state === 'recording') recorder.current.stop();
+  }, [active]);
 
   const storeAudio = async (blob: Blob, name: string) => {
     setAudioBlob(blob);
@@ -219,8 +232,11 @@ function AudioCapture({
     try {
       await saveLocalRecording(storageKey, blob, name);
       setAudioError('');
+      onStorageError?.('');
     } catch {
-      setAudioError('تعذّر حفظ التسجيل على هذا الجهاز؛ أبقِ الصفحة مفتوحة حتى تحفظ معلومات البطاقة.');
+      const message = 'تعذّر حفظ التسجيل على هذا الجهاز. أعد المحاولة أو احذف التسجيل قبل متابعة الكتابة.';
+      setAudioError(message);
+      onStorageError?.(message);
     }
   };
 
@@ -232,7 +248,12 @@ function AudioCapture({
     }
     try {
       const activeStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      if (!activeRef.current) {
+        activeStream.getTracks().forEach((track) => track.stop());
+        return;
+      }
       stream.current = activeStream;
+      const hadPreviousAudio = Boolean(audioBlob);
       const supportedMime = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg']
         .find((type) => MediaRecorder.isTypeSupported(type));
       const mediaRecorder = supportedMime
@@ -248,22 +269,29 @@ function AudioCapture({
         setRecording(false);
         if (!blob.size) {
           setAudioError('التسجيل فارغ؛ لم يُحفظ. حاول مرة أخرى أو اكتب قصتك.');
+          onHasAudio?.(hadPreviousAudio);
+          onBusyChange?.(false);
           return;
         }
         if (blob.size > MAX_AUDIO_BYTES) {
           setAudioError('تجاوز التسجيل ٢٥ ميغابايت؛ لم يُحفظ. أوقف التسجيل مبكرًا أو اختر ملفًا أصغر.');
+          onHasAudio?.(hadPreviousAudio);
+          onBusyChange?.(false);
           return;
         }
         const ext = blob.type.includes('mp4') ? 'm4a' : blob.type.includes('ogg') ? 'ogg' : 'webm';
-        void storeAudio(blob, `naqsh-recording.${ext}`);
+        void storeAudio(blob, `naqsh-recording.${ext}`).finally(() => onBusyChange?.(false));
       };
       startedAt.current = Date.now();
       setSeconds(0);
       mediaRecorder.start(1000);
       setRecording(true);
+      onHasAudio?.(true);
+      onBusyChange?.(true);
     } catch (error) {
       stream.current?.getTracks().forEach((track) => track.stop());
       stream.current = null;
+      onBusyChange?.(false);
       const name = error instanceof DOMException ? error.name : '';
       if (name === 'NotAllowedError' || name === 'PermissionDeniedError') setAudioError('لم يُسمح باستخدام الميكروفون. غيّر الإذن من إعدادات المتصفح أو تابع بالكتابة.');
       else if (name === 'NotFoundError') setAudioError('لم نعثر على ميكروفون متاح. يمكنك رفع ملف صوتي أو الكتابة.');
@@ -274,7 +302,6 @@ function AudioCapture({
 
   const stopRecording = () => {
     if (recorder.current?.state === 'recording') recorder.current.stop();
-    setRecording(false);
   };
 
   const chooseFile = (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -289,7 +316,9 @@ function AudioCapture({
       return;
     }
     setTranscript('');
-    void storeAudio(file, file.name);
+    onHasAudio?.(true);
+    onBusyChange?.(true);
+    void storeAudio(file, file.name).finally(() => onBusyChange?.(false));
   };
 
   const removeAudio = () => {
@@ -299,6 +328,8 @@ function AudioCapture({
     setAudioError('');
     setSeconds(0);
     onHasAudio?.(false);
+    onStorageError?.('');
+    onBusyChange?.(false);
     void deleteLocalRecording(storageKey).catch(() => setAudioError('تعذّر حذف النسخة المحلية.'));
   };
 
@@ -336,19 +367,37 @@ function AudioCapture({
     }
   };
 
-  return <div className="audio-box"><div><strong>سجّل بصوتك</strong><p>تسجيل حتى دقيقتين. أوقفه للاستماع أو أعد التسجيل؛ يبقى الصوت على هذا الجهاز، ولا يُرسل للتحويل إلا بطلبك بعد تهيئة الخدمة.</p></div>
-    <div className="audio-actions">{recording ? <button type="button" className="button-danger" onClick={stopRecording} data-testid="button-stop-recording"><Square aria-hidden="true" /> إيقاف التسجيل · {toArabicDigits(seconds)} / ١٢٠ ثانية</button> : <button type="button" className="button-secondary" onClick={() => { void startRecording(); }} data-testid="button-start-recording"><Mic aria-hidden="true" /> {audioBlob ? 'إعادة التسجيل' : 'ابدأ التسجيل'}</button>}
-      <label className="button-secondary file-audio-button"><Upload aria-hidden="true" /> اختر ملفًا صوتيًا<input type="file" accept="audio/*,.wav,.mp3,.m4a,.mp4,.webm,.ogg" onChange={chooseFile} data-testid="input-audio-file" /></label>
-      {audioBlob && <><audio controls src={audioUrl} data-testid="audio-local-preview" /><span className="audio-file-name">{fileName}</span><button type="button" className="button-quiet" onClick={removeAudio} data-testid="button-remove-audio"><Trash2 aria-hidden="true" /> حذف التسجيل</button><button type="button" className="button-primary" disabled={!isReady || transcribing} onClick={() => { void transcribe(); }} data-testid="button-transcribe-audio">{transcribing ? 'جارٍ التحويل…' : 'حوّل التسجيل إلى نص'}</button></>}
+  return <div className={`audio-box${recording ? ' is-recording' : ''}`}>
+    <div className="audio-box-heading"><strong>سجّل حكايتك</strong><p>يمكنك التسجيل حتى دقيقتين</p></div>
+    <div className="audio-record-stage">
+      {recording ? <div className="audio-recording-state"><span className="audio-recording-label"><span className="audio-live-dot" /> جارٍ التسجيل</span><span className="audio-recording-time" data-testid="text-recording-timer">{formatDuration(seconds)} / ٢:٠٠</span><button type="button" className="button-danger audio-stop-button" onClick={stopRecording} data-testid="button-stop-recording"><Square aria-hidden="true" /> إيقاف التسجيل</button></div> : <button type="button" className="audio-record-button" onClick={() => { void startRecording(); }} data-testid="button-start-recording"><span className="audio-record-icon"><Mic aria-hidden="true" /></span><span>{audioBlob ? 'إعادة التسجيل' : 'ابدأ التسجيل'}</span></button>}
     </div>
-    {statusLoading ? <p className="input-hint" data-testid="status-transcription-loading">جارٍ التحقق من إتاحة تحويل الصوت…</p> : statusError ? <p className="input-hint" data-testid="status-transcription-error">تعذّر التحقق من الخدمة؛ التسجيل والاستماع المحليان ما زالا متاحين.</p> : statusMessage && <p className="input-hint" data-testid="status-transcription">{statusMessage}</p>}
-    {transcript && <div className="transcript-review"><label className="field-label" htmlFor="transcript-review">راجع النص قبل استخدامه</label><textarea id="transcript-review" className="text-area" value={transcript} maxLength={12000} onChange={(event) => setTranscript(event.target.value)} data-testid="input-transcript-review" /><button type="button" className="button-secondary" onClick={() => { if (onTranscript(transcript.trim()) !== false) setTranscript(''); }} data-testid="button-apply-transcript">أضف النص بعد مراجعته</button><p className="input-hint">لن يستبدل النص الأصلي. راجع الصياغة والمصطلحات قبل إضافته.</p></div>}
+    {audioBlob && !recording && <div className="audio-preview-panel">
+      <strong>استمع إلى تسجيلك</strong>
+      <audio controls src={audioUrl} data-testid="audio-local-preview" />
+      <span className="audio-file-name">{fileName}</span>
+      <div className="audio-conversion">
+        <button type="button" className="button-primary" disabled={!isReady || statusLoading || statusError || transcribing} onClick={() => { void transcribe(); }} data-testid="button-transcribe-audio">{transcribing ? 'جارٍ التحويل…' : 'حوّل التسجيل إلى نص'}</button>
+        {statusLoading ? <p className="input-hint" data-testid="status-transcription-loading">جارٍ التحقق من التحويل…</p> : statusError ? <p className="input-hint" data-testid="status-transcription-error">تعذّر التحقق من التحويل الآن. يمكنك متابعة الكتابة مع بقاء التسجيل.</p> : isReady ? <p className="input-hint" data-testid="status-transcription">راجع النص قبل إضافته إلى حكايتك.</p> : <p className="input-hint" data-testid="status-transcription-disabled">تحويل الصوت إلى نص غير مفعّل حاليًا.</p>}
+      </div>
+      <div className="audio-secondary-actions"><button type="button" className="button-quiet" onClick={removeAudio} data-testid="button-remove-audio"><Trash2 aria-hidden="true" /> حذف التسجيل</button><label className="audio-upload-button"><Upload aria-hidden="true" /> رفع ملف صوتي<input type="file" accept="audio/*,.wav,.mp3,.m4a,.mp4,.webm,.ogg" onChange={chooseFile} data-testid="input-audio-file" /></label></div>
+    </div>}
+    {!audioBlob && !recording && <div className="audio-secondary-actions audio-upload-only"><label className="audio-upload-button"><Upload aria-hidden="true" /> رفع ملف صوتي<input type="file" accept="audio/*,.wav,.mp3,.m4a,.mp4,.webm,.ogg" onChange={chooseFile} data-testid="input-audio-file" /></label></div>}
+    {transcript && <div className="transcript-review"><label className="field-label" htmlFor="transcript-review">راجع نص حكايتك</label><textarea id="transcript-review" className="text-area" value={transcript} maxLength={12000} onChange={(event) => setTranscript(event.target.value)} data-testid="input-transcript-review" /><button type="button" className="button-secondary" onClick={() => { if (onTranscript(transcript.trim()) !== false) setTranscript(''); }} data-testid="button-apply-transcript">أضف النص بعد مراجعته</button><p className="input-hint">لن يستبدل النص الأصلي؛ سيُضاف بعده لتراجعه وتعدّله.</p></div>}
     {audioError && <div className="error-state" role="alert" data-testid="status-audio-error">{audioError}</div>}
+    {showWritingSwitch && <button type="button" className="button-quiet audio-writing-switch" onClick={onSwitchToWriting} data-testid="button-switch-to-writing"><Pencil aria-hidden="true" /> انتقل إلى الكتابة مع الاحتفاظ بالتسجيل</button>}
   </div>;
 }
 
 function toArabicDigits(value: number) {
   return new Intl.NumberFormat('ar-SA', { maximumFractionDigits: 0 }).format(value);
+}
+
+function formatDuration(seconds: number) {
+  const minutes = Math.floor(seconds / 60);
+  const remainingSeconds = seconds % 60;
+  const paddedSeconds = new Intl.NumberFormat('ar-SA', { minimumIntegerDigits: 2, maximumFractionDigits: 0 }).format(remainingSeconds);
+  return `${toArabicDigits(minutes)}:${paddedSeconds}`;
 }
 
 function useLeaveWarning(enabled: boolean) {
@@ -410,19 +459,29 @@ function NewDraftPage() {
     try { return window.sessionStorage.getItem('naqsh-new-draft-text') || ''; } catch { return ''; }
   });
   const [hasAudio, setHasAudio] = useState(false);
+  const [audioBusy, setAudioBusy] = useState(false);
+  const [audioStorageError, setAudioStorageError] = useState('');
+  const [captureMethod, setCaptureMethod] = useState<'audio' | 'writing' | null>(null);
   const [error, setError] = useState('');
-  useLeaveWarning(Boolean(originalText.trim() || hasAudio));
+  useLeaveWarning(Boolean(originalText.trim() || hasAudio || audioBusy));
   const [, setLocation] = useLocation();
   const createDraft = useCreateNaqshDraft();
-  const assistant = useGetNaqshAssistantStatus({ query: { queryKey: getGetNaqshAssistantStatusQueryKey() } });
-  const transcription = useGetNaqshTranscriptionStatus({ query: { queryKey: getGetNaqshTranscriptionStatusQueryKey() } });
+  const transcription = useGetNaqshTranscriptionStatus({ query: { enabled: captureMethod === 'audio', queryKey: getGetNaqshTranscriptionStatusQueryKey() } });
   const regionQuery = useListNaqshRegions({ query: { queryKey: getListNaqshRegionsQueryKey() } });
   const requestedRegion = new URLSearchParams(window.location.search).get('region') || '';
   const audioKey = 'new-anonymous';
 
-  const addTranscript = (text: string) => setOriginalText((current) => current.trim() ? `${current.trim()}\n${text}` : text);
+  const addTranscript = (text: string) => {
+    const next = originalText.trim() ? `${originalText.trim()}\n${text}` : text;
+    setOriginalText(next);
+    try { window.sessionStorage.setItem('naqsh-new-draft-text', next); } catch {}
+    setCaptureMethod('writing');
+    return true;
+  };
   const startDraft = () => {
-    if (!originalText.trim() && !hasAudio) { setError('اكتب جملة عن الحرفة أو سجّل قصة صوتية أولًا.'); return; }
+    if (audioBusy) { setError('انتظر حتى يكتمل حفظ التسجيل ثم تابع.'); return; }
+    if (audioStorageError) { setError(audioStorageError); return; }
+    if (!originalText.trim()) { setError('اكتب حكايتك أو راجع النص المحوّل قبل متابعة التوثيق.'); return; }
     setError('');
     const initialFields = { ...EMPTY_FIELDS, story: originalText.trim() };
     const chosenRegion = regionQuery.data?.find((region) => region.slug === requestedRegion);
@@ -443,14 +502,17 @@ function NewDraftPage() {
     }, onError: () => setError('تعذر بدء التوثيق. تحقق من اتصالك ثم أعد المحاولة.') });
   };
 
-  return <div className="page-frame appear"><section className="document-wrap"><div className="document-heading"><span className="eyebrow">توثيق حرفة</span><h1 className="page-title">احكِ لنا عن حرفتك</h1><p className="page-lead">وش الحرفة اللي تعرفها؟ احكِ لنا عنها وعن الشخص اللي تعلّمتها منه، أو عن ذكرياتك معها.</p><p>شارك قصتك بصوتك أو بالكتابة، وسنساعدك على توثيق تفاصيلها خطوة بخطوة.</p></div>
-    <div className="document-panel"><h2>اختر طريقة المشاركة</h2><div className="capture-choices"><a href="#audio-recording" className="button-secondary" data-testid="link-capture-audio"><Mic aria-hidden="true" /> سجّل بصوتك</a><a href="#original-text" className="button-secondary" data-testid="link-capture-writing"><Pencil aria-hidden="true" /> اكتب قصتك</a></div><div id="audio-recording"><AudioCapture storageKey={audioKey} isReady={transcription.data?.status === 'ready'} statusMessage={transcription.data?.message} statusLoading={transcription.isLoading} statusError={transcription.isError} onTranscript={addTranscript} onHasAudio={setHasAudio} /></div>
-        <h2>اكتب قصتك</h2><p>اكتب باللهجة التي تفضلها. لن نعيد صياغة كلامك أو نستبدله بملخص.</p><label className="field-label" htmlFor="original-text">ما الذي تود توثيقه؟</label><textarea id="original-text" className="text-area" value={originalText} maxLength={12000} onChange={(event) => { setOriginalText(event.target.value); try { window.sessionStorage.setItem('naqsh-new-draft-text', event.target.value); } catch {} setError(''); }} placeholder="اكتب الحكاية أو ما تتذكره عن الحرفة..." data-testid="input-original-text" /><p className="input-hint">حتى ١٢٬٠٠٠ حرف. ابدأ التوثيق لاستكمال التفاصيل، ولن تُرسل القصة للمراجعة قبل موافقتك.</p>
-      {assistant.isError ? <div className="notice" data-testid="status-assistant-unavailable"><Info aria-hidden="true" /> تعذّر التحقق من الإرشاد؛ يمكنك إكمال البطاقة يدويًا.</div> : assistant.data?.status !== 'ready' ? <div className="notice" data-testid="status-assistant-disabled"><Info aria-hidden="true" /><span>الإرشاد اليدوي متاح. المساعدة الآلية غير مفعّلة حاليًا.</span></div> : <div className="notice" data-testid="status-assistant"><Info aria-hidden="true" /><span>{assistant.data.message}</span></div>}
-       {error && <div className="error-state" role="alert" data-testid="status-create-error">{error}</div>}
-        <div className="form-actions"><span className="step-count">لا تُرسل القصة دون موافقتك</span><button type="button" className="button-primary" disabled={createDraft.isPending} onClick={startDraft} data-testid="button-start-documentation">{createDraft.isPending ? 'جارٍ بدء التوثيق…' : 'ابدأ التوثيق'} <ArrowLeft aria-hidden="true" /></button></div>
-        <div className="notice" style={{ marginTop: 24 }}><ShieldCheck aria-hidden="true" /><span>راجع القصة وتفاصيلها قبل الإرسال. قد تفقد المعلومات غير المرسلة عند مغادرة الصفحة.</span></div>
-    </div></section></div>;
+  return <div className="page-frame appear"><section className="document-wrap"><div className="document-heading"><span className="eyebrow">توثيق حرفة</span><h1 className="page-title">احكِ لنا عن حرفتك</h1><p className="page-lead">شارك حكاية حرفة سعودية بالطريقة التي تناسبك.</p></div>
+     <div className="document-panel capture-panel"><h2>كيف تحب تشارك حكايتك؟</h2><div className="capture-method-grid" role="group" aria-label="اختيار طريقة مشاركة الحكاية">
+       <button type="button" className={`capture-method-card${captureMethod === 'audio' ? ' selected' : ''}`} aria-pressed={captureMethod === 'audio'} onClick={() => { setCaptureMethod('audio'); setError(''); }} data-testid="button-capture-audio"><span className="capture-method-icon"><Mic aria-hidden="true" /></span><span className="capture-method-copy"><strong>بصوتك</strong><span>احكِ لنا عن الحرفة بطريقتك</span></span></button>
+       <button type="button" className={`capture-method-card${captureMethod === 'writing' ? ' selected' : ''}`} aria-pressed={captureMethod === 'writing'} onClick={() => { setCaptureMethod('writing'); setError(''); }} data-testid="button-capture-writing"><span className="capture-method-icon"><Pencil aria-hidden="true" /></span><span className="capture-method-copy"><strong>بالكتابة</strong><span>اكتب قصتك وما تعرفه عن الحرفة</span></span></button>
+     </div>
+     <div id="audio-recording" hidden={captureMethod !== 'audio'}><AudioCapture storageKey={audioKey} active={captureMethod === 'audio'} isReady={transcription.data?.status === 'ready'} statusLoading={transcription.isLoading} statusError={transcription.isError} onTranscript={addTranscript} onHasAudio={setHasAudio} onBusyChange={setAudioBusy} onStorageError={(message) => { setAudioStorageError(message); setError(message); }} showWritingSwitch onSwitchToWriting={() => { setCaptureMethod('writing'); setError(''); }} /></div>
+     {audioStorageError && captureMethod === 'writing' && <div className="error-state" role="alert" data-testid="status-audio-storage-error">{audioStorageError}</div>}
+     {captureMethod === 'writing' && <section id="original-text" className="writing-capture"><h3>اكتب حكايتك</h3><p>وش الحرفة؟ وكيف عرفتها؟ احكِ لنا ما تتذكره عنها</p><label className="visually-hidden" htmlFor="original-text">نص حكايتك</label><textarea id="original-text" className="text-area" value={originalText} maxLength={12000} onChange={(event) => { setOriginalText(event.target.value); try { window.sessionStorage.setItem('naqsh-new-draft-text', event.target.value); } catch {} setError(''); }} placeholder="اكتب الحكاية أو ما تتذكره عن الحرفة..." data-testid="input-original-text" /><p className="input-hint">حتى ١٢٬٠٠٠ حرف. لن تُرسل القصة للمراجعة قبل موافقتك.</p><div className="writing-actions"><span className="step-count">لن تُرسل القصة دون موافقتك</span><button type="button" className="button-primary" disabled={createDraft.isPending || audioBusy} onClick={startDraft} data-testid="button-start-documentation">{audioBusy ? 'جارٍ حفظ التسجيل…' : createDraft.isPending ? 'جارٍ بدء التوثيق…' : 'ابدأ التوثيق'} <ArrowLeft aria-hidden="true" /></button></div></section>}
+     {error && <div className="error-state" role="alert" data-testid="status-create-error">{error}</div>}
+     {!captureMethod && <p className="capture-choice-hint">اختر طريقة المشاركة لبدء حكايتك.</p>}
+     </div></section></div>;
 }
 
 function StatusBadge({ status }: { status: string }) {
@@ -601,13 +663,13 @@ function DraftPage() {
     {error && <div className="error-state" role="alert" data-testid="status-draft-error">{error}</div>}{message && <div className="saving-state" role="status" data-testid="status-draft-message"><Check aria-hidden="true" />{message}</div>}
     {guided && activeQuestion ? <div className="document-panel"><div className="guide-progress" aria-label={`السؤال ${step + 1} من ${QUESTIONS.length}`}>{QUESTIONS.map((q, i) => <span className={i <= step ? 'done' : ''} key={q.key} />)}</div><div className="editor-title"><h2>{activeQuestion.title}</h2><span className="step-count">السؤال {step + 1} من {QUESTIONS.length}</span></div><p className="question-prompt" data-testid="text-current-question">{assistantPrompt || activeQuestion.prompt}</p>
       <label className="field-label" htmlFor={`draft-${activeQuestion.key}`}>{activeQuestion.title}</label>{activeQuestion.key === 'craftName' ? <><input id={`draft-${activeQuestion.key}`} className="text-input" list="craft-name-options" value={value === UNKNOWN ? '' : value} maxLength={160} onChange={(event) => setFields((current) => ({ ...current, craftName: event.target.value }))} placeholder="اكتب اسم الحرفة كما تعرفه" data-testid="input-draft-craftName" /><datalist id="craft-name-options">{CRAFTS.map((craft) => <option value={craft.name} key={craft.slug} />)}</datalist></> : activeQuestion.key === 'adminRegionSlug' ? <select id={`draft-${activeQuestion.key}`} className="select-input" value={fields.adminRegionSlug || ''} onChange={(event) => { const selected = regionQuery.data?.find((region) => region.slug === event.target.value); setFields((current) => ({ ...current, adminRegionSlug: selected?.slug || null, region: selected?.name || '' })); }} data-testid="select-draft-region"><option value="">اختر المنطقة</option>{(regionQuery.data || []).map((region) => <option key={region.slug} value={region.slug}>{region.name}</option>)}</select> : activeQuestion.multiline ? <textarea id={`draft-${activeQuestion.key}`} className="text-area" value={value === UNKNOWN ? '' : value} maxLength={activeQuestion.key === 'steps' ? 4000 : activeQuestion.key === 'story' ? 8000 : 2000} onChange={(event) => setFields((current) => ({ ...current, [activeQuestion.key]: event.target.value }))} placeholder="اكتب ما تعرفه..." data-testid={`input-draft-${activeQuestion.key}`} /> : <input id={`draft-${activeQuestion.key}`} className="text-input" value={value === UNKNOWN ? '' : value} maxLength={activeQuestion.key === 'locality' ? 120 : 160} onChange={(event) => setFields((current) => ({ ...current, [activeQuestion.key]: event.target.value }))} placeholder="اكتب ما تعرفه..." data-testid={`input-draft-${activeQuestion.key}`} />}
-      <p className="input-hint">{activeQuestion.hint}</p><AudioCapture storageKey={`draft-${id}-answer-${activeQuestion.key}`} isReady={transcription.data?.status === 'ready'} statusMessage={transcription.data?.message} statusLoading={transcription.isLoading} statusError={transcription.isError} onTranscript={applyGuidedTranscript} /><div className="form-actions"><button type="button" className="button-quiet" disabled={update.isPending || askAssistant.isPending} onClick={() => saveAnswer(value, true)} data-testid="button-finish-review">إنهاء ومراجعة</button><div className="answer-actions"><button type="button" className="button-secondary" disabled={step === 0} onClick={() => { setAssistantPrompt(''); setStep((s) => Math.max(s - 1, 0)); }} data-testid="button-previous-question"><ArrowRight aria-hidden="true" /> السابق</button><button type="button" className="button-quiet" onClick={() => saveAnswer(UNKNOWN, false, true)} data-testid="button-unknown">لا أعرف</button><button type="button" className="button-primary" disabled={update.isPending || askAssistant.isPending} onClick={() => saveAnswer(value)} data-testid="button-next-question">{update.isPending ? 'جارٍ حفظ الإجابة…' : 'التالي'} <ArrowLeft aria-hidden="true" /></button>{assistantStatus.data?.status === 'ready' && <button type="button" className="button-secondary assistant-action" disabled={askAssistant.isPending || update.isPending || !value.trim()} onClick={requestAssistantQuestion} data-testid="button-ask-assistant">{askAssistant.isPending ? 'جارٍ إعداد سؤال…' : 'اسأل المساعد عن التالي'}</button>}</div></div><div className="notice" style={{ marginTop: 22 }} data-testid="status-draft-assistant"><Hand aria-hidden="true" /><span>{assistantStatus.isLoading ? 'جارٍ التحقق من حالة المساعد…' : assistantStatus.isError ? 'تعذر التحقق من حالة المساعد؛ الإرشاد اليدوي متاح.' : assistantStatus.data?.status === 'ready' ? assistantStatus.data.message : assistantStatus.data?.message || 'الإرشاد يدوي؛ المساعد غير مهيأ.'}</span></div></div> :
+      <p className="input-hint">{activeQuestion.hint}</p><AudioCapture storageKey={`draft-${id}-answer-${activeQuestion.key}`} isReady={transcription.data?.status === 'ready'} statusLoading={transcription.isLoading} statusError={transcription.isError} onTranscript={applyGuidedTranscript} /><div className="form-actions"><button type="button" className="button-quiet" disabled={update.isPending || askAssistant.isPending} onClick={() => saveAnswer(value, true)} data-testid="button-finish-review">إنهاء ومراجعة</button><div className="answer-actions"><button type="button" className="button-secondary" disabled={step === 0} onClick={() => { setAssistantPrompt(''); setStep((s) => Math.max(s - 1, 0)); }} data-testid="button-previous-question"><ArrowRight aria-hidden="true" /> السابق</button><button type="button" className="button-quiet" onClick={() => saveAnswer(UNKNOWN, false, true)} data-testid="button-unknown">لا أعرف</button><button type="button" className="button-primary" disabled={update.isPending || askAssistant.isPending} onClick={() => saveAnswer(value)} data-testid="button-next-question">{update.isPending ? 'جارٍ حفظ الإجابة…' : 'التالي'} <ArrowLeft aria-hidden="true" /></button>{assistantStatus.data?.status === 'ready' && <button type="button" className="button-secondary assistant-action" disabled={askAssistant.isPending || update.isPending || !value.trim()} onClick={requestAssistantQuestion} data-testid="button-ask-assistant">{askAssistant.isPending ? 'جارٍ إعداد سؤال…' : 'اسأل المساعد عن التالي'}</button>}</div></div><div className="notice" style={{ marginTop: 22 }} data-testid="status-draft-assistant"><Hand aria-hidden="true" /><span>{assistantStatus.isLoading ? 'جارٍ التحقق من حالة المساعد…' : assistantStatus.isError ? 'تعذر التحقق من حالة المساعد؛ الإرشاد اليدوي متاح.' : assistantStatus.data?.status === 'ready' ? assistantStatus.data.message : assistantStatus.data?.message || 'الإرشاد يدوي؛ المساعد غير مهيأ.'}</span></div></div> :
       <>
         <div className="small-meta"><span><Clock3 aria-hidden="true" /> أُنشئت: {formatDate(draft.createdAt)}</span><span><Save aria-hidden="true" /> آخر حفظ: {formatDate(draft.updatedAt)}</span></div>
         <div className="review-card"><div className="review-header"><h3>بطاقة الرواية</h3><button type="button" className="button-secondary" onClick={() => setEditingFields((v) => !v)} data-testid="button-edit-fields"><Pencil aria-hidden="true" /> {editingFields ? 'إغلاق التعديل' : 'تعديل الحقول'}</button></div><div className="review-body">
           <div className="editor-title"><h2>النص الأصلي</h2><button type="button" className="button-quiet" onClick={() => { setEditingOriginal((v) => !v); setOriginalText(draft.originalText); }} data-testid="button-toggle-original-edit"><Pencil aria-hidden="true" /> {editingOriginal ? 'إغلاق التعديل' : 'تعديل النص'}</button></div>
           {editingOriginal ? <div className="original-edit"><label className="field-label" htmlFor="edit-original-text">النص كما تود حفظه</label><textarea id="edit-original-text" className="text-area" maxLength={12000} value={originalText} onChange={(e) => setOriginalText(e.target.value)} data-testid="input-edit-original" /><button type="button" className="button-primary" onClick={() => save(fields, originalText, () => setEditingOriginal(false))} data-testid="button-save-original-edit"><Save aria-hidden="true" /> احفظ النص الأصلي</button></div> : <div className="review-original" data-testid="text-original-review">{draft.originalText || 'لا يوجد نص محفوظ.'}</div>}
-          <AudioCapture storageKey={`draft-${id}`} isReady={transcription.data?.status === 'ready'} statusMessage={transcription.data?.message} statusLoading={transcription.isLoading} statusError={transcription.isError} onTranscript={appendDraftTranscript} />
+          <AudioCapture storageKey={`draft-${id}`} isReady={transcription.data?.status === 'ready'} statusLoading={transcription.isLoading} statusError={transcription.isError} onTranscript={appendDraftTranscript} />
           <h2 className="subsection-title">حقول الرواية</h2>{editingFields ? <><div className="review-grid">{QUESTIONS.map(({ key, title, multiline }) => <label className="review-item review-edit-item" key={key} data-testid={`field-review-${key}`}><span>{title}</span>{key === 'craftName' ? <input className="text-input" list="craft-name-options" value={fields.craftName === UNKNOWN ? '' : fields.craftName} maxLength={160} onChange={(event) => setFields((current) => ({ ...current, craftName: event.target.value }))} data-testid={`input-edit-${key}`} /> : key === 'adminRegionSlug' ? <select className="select-input" value={fields.adminRegionSlug || ''} onChange={(event) => { const selected = regionQuery.data?.find((region) => region.slug === event.target.value); setFields((current) => ({ ...current, adminRegionSlug: selected?.slug || null, region: selected?.name || '' })); }} data-testid={`input-edit-${key}`}><option value="">غير موثّق</option>{(regionQuery.data || []).map((region) => <option value={region.slug} key={region.slug}>{region.name}</option>)}</select> : multiline ? <textarea className="text-area" value={(fields[key] ?? '') === UNKNOWN ? '' : fields[key] ?? ''} onChange={(event) => setFields((current) => ({ ...current, [key]: event.target.value }))} data-testid={`input-edit-${key}`} /> : <input className="text-input" maxLength={key === 'locality' ? 120 : 160} value={(fields[key] ?? '') === UNKNOWN ? '' : fields[key] ?? ''} onChange={(event) => setFields((current) => ({ ...current, [key]: event.target.value }))} data-testid={`input-edit-${key}`} />}</label>)}</div><div className="form-actions"><span className="step-count">النص والحقول منفصلان</span><button type="button" className="button-primary" onClick={saveAllFields} disabled={update.isPending} data-testid="button-save-fields"><Save aria-hidden="true" /> احفظ الحقول</button></div></> : <div className="review-grid">{QUESTIONS.map(({ key, title }) => <div className="review-item" key={key} data-testid={`field-review-${key}`}><span>{title}</span><strong>{key === 'adminRegionSlug' ? draft.fields.region || UNKNOWN : draft.fields[key] || UNKNOWN}</strong></div>)}</div>}
         </div></div>
         <div className="form-actions"><span className="step-count">معلومات البطاقة محفوظة</span><div className="answer-actions">{assistantStatus.data?.status === 'ready' && <button type="button" className="button-secondary" onClick={requestInitialAssistantQuestion} disabled={askAssistant.isPending} data-testid="button-assistant-review">{askAssistant.isPending ? 'جارٍ إعداد سؤال…' : 'استخرج ما ورد في قصتي'}</button>}<button type="button" className="button-secondary" onClick={() => { const next = nextMissing(fields); if (next < 0) { setEditingFields(true); return; } setStep(next); setGuided(true); setLocation(`/draft/${id}?guided=1`); }} data-testid="button-continue-documentation"><Pencil aria-hidden="true" /> استكمل الحقول</button></div></div>
