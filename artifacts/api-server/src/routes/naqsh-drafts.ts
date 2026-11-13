@@ -91,7 +91,7 @@ const assistantInputSchema = z
 
 const assistantOutputSchema = z
   .object({
-    fields: naqshDraftFieldsSchema,
+    fields: naqshDraftFieldsSchema.partial(),
     questionKey: z.enum(questionKeys).nullable(),
     question: z.string().max(300).nullable(),
     finished: z.boolean(),
@@ -551,13 +551,14 @@ router.post("/naqsh/assistant/next-question", async (req, res): Promise<void> =>
     const { openai } = await import("@workspace/integrations-openai-ai-server");
     const completion = await openai.chat.completions.create({
       model: "gpt-5-nano",
-      max_completion_tokens: 320,
+      reasoning_effort: "minimal",
+      max_completion_tokens: 1600,
       response_format: { type: "json_object" },
       messages: [
         {
           role: "system",
           content:
-            "أنت مساعد توثيق للحرف السعودية. استخدم العربية البسيطة. استخرج فقط ما قاله المشارك صراحةً في النص أو الإجابة الجديدة. لا تستخدم معرفتك العامة ولا معلومات المكتبة. لا تختلق أسماء أو مناطق أو أدوات أو خطوات أو ذكريات. لا تصحح المصطلحات المحلية؛ إذا غمض مصطلح فاسأل عنه. لا تغيّر أي قيمة موجودة. املأ الحقول الفارغة فقط، وأعدها كما هي إذا لم يذكرها المشارك. اختر سؤال متابعة واحدًا فقط من الحقول الناقصة المسموح بها، أو أعد null إن انتهت. السؤال قصير وغير مكرر. أخرج JSON فقط بالمفاتيح fields وquestionKey وquestion وfinished.",
+            "أنت مساعد توثيق للحرف السعودية. استخدم العربية البسيطة. استخرج فقط ما قاله المشارك صراحةً في النص أو الإجابة الجديدة. لا تستخدم معرفتك العامة ولا معلومات المكتبة. لا تختلق أسماء أو مناطق أو أدوات أو خطوات أو ذكريات. لا تصحح المصطلحات المحلية؛ إذا غمض مصطلح فاسأل عنه. لا تغيّر أي قيمة موجودة. أعد تحت fields الحقول الفارغة التي استخرجتها من كلام المشارك فقط، واحذف بقية الحقول من هذا الكائن. لا تُعد النص الأصلي ولا تُلخّصه. اختر سؤال متابعة واحدًا فقط عن حقل ما زال ناقصًا بعد الاستخلاص من الحقول المسموح بها، أو أعد null إن انتهت. السؤال قصير وغير مكرر. أخرج JSON فقط بالمفاتيح fields وquestionKey وquestion وfinished.",
         },
         {
           role: "user",
@@ -581,12 +582,22 @@ router.post("/naqsh/assistant/next-question", async (req, res): Promise<void> =>
 
     const content = completion.choices[0]?.message.content;
     if (!content) {
+      console.warn("Naqsh assistant response rejected", {
+        reason: "empty_content",
+        finishReason: completion.choices[0]?.finish_reason,
+        completionTokens: completion.usage?.completion_tokens,
+      });
       res.status(502).json({ error: "لم يصل رد صالح. بقيت معلومات البطاقة كما هي." });
       return;
     }
 
     const output = assistantOutputSchema.safeParse(JSON.parse(content));
     if (!output.success) {
+      console.warn("Naqsh assistant response rejected", {
+        reason: "invalid_fields",
+        finishReason: completion.choices[0]?.finish_reason,
+        issuePaths: output.error.issues.map((issue) => issue.path.join(".")),
+      });
       res.status(502).json({ error: "لم يصل رد صالح. بقيت معلومات البطاقة كما هي." });
       return;
     }
@@ -625,15 +636,20 @@ router.post("/naqsh/assistant/next-question", async (req, res): Promise<void> =>
       return;
     }
 
-    const nextQuestionKey =
-      output.data.questionKey && missing.includes(output.data.questionKey)
-        ? output.data.questionKey
-        : missing[0] ?? null;
+    const remainingMissing = questionKeys.filter(
+      (key) => !assistantFieldIsAnswered(merged, key),
+    );
+    const modelQuestionKey = output.data.questionKey;
+    const useModelQuestion =
+      modelQuestionKey !== null && remainingMissing.includes(modelQuestionKey);
+    const nextQuestionKey = useModelQuestion
+      ? modelQuestionKey
+      : remainingMissing[0] ?? null;
     res.json({
       fields: normalizedNaqshFields(saved.fields),
       questionKey: nextQuestionKey,
       question: nextQuestionKey
-        ? output.data.question || questionPrompts[nextQuestionKey]
+        ? (useModelQuestion && output.data.question) || questionPrompts[nextQuestionKey]
         : null,
       finished: nextQuestionKey === null,
     });
