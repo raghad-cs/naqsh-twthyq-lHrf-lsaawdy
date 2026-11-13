@@ -7,8 +7,41 @@ import { promisify } from "node:util";
 const execute = promisify(execFile);
 export type NaqshAudioFormat = "wav" | "mp3" | "webm" | "mp4" | "m4a" | "ogg";
 
+type AudioProcessorDetails = {
+  processor: "ffmpeg" | "ffprobe";
+  processorFailure: "not_found" | "permission_denied" | "terminated" | "nonzero_exit" | "invalid_duration" | "unknown";
+  processorErrno?: "ENOENT" | "EACCES" | "ENOSPC";
+  processorExitCode?: number;
+};
+
+/** Only whitelisted process metadata; never retain stderr, arguments or input paths. */
+export function audioProcessorDetails(
+  processor: AudioProcessorDetails["processor"],
+  error: unknown,
+): AudioProcessorDetails {
+  const detail = error && typeof error === "object"
+    ? error as { code?: unknown; killed?: unknown }
+    : {};
+  const processorErrno = detail.code === "ENOENT" || detail.code === "EACCES" || detail.code === "ENOSPC"
+    ? detail.code : undefined;
+  const processorExitCode = typeof detail.code === "number" && Number.isInteger(detail.code)
+    ? detail.code : undefined;
+  return {
+    processor,
+    processorFailure: processorErrno === "ENOENT" ? "not_found"
+      : processorErrno === "EACCES" ? "permission_denied"
+      : detail.killed === true ? "terminated"
+      : processorExitCode !== undefined ? "nonzero_exit" : "unknown",
+    processorErrno,
+    processorExitCode,
+  };
+}
+
 export class AudioPreparationError extends Error {
-  constructor(readonly code: "AUDIO_NORMALIZATION_FAILED" | "AUDIO_DURATION_UNAVAILABLE") {
+  constructor(
+    readonly code: "AUDIO_NORMALIZATION_FAILED" | "AUDIO_DURATION_UNAVAILABLE",
+    readonly diagnostics?: AudioProcessorDetails,
+  ) {
     super(code);
     this.name = "AudioPreparationError";
   }
@@ -36,8 +69,8 @@ export async function prepareNaqshAudio(
           "-vn", "-ar", "16000", "-ac", "1", "-c:a", "pcm_s16le",
           "-f", "wav", "-y", preparedPath,
         ], { timeout: 20_000, maxBuffer: 64 * 1024 });
-      } catch {
-        throw new AudioPreparationError("AUDIO_NORMALIZATION_FAILED");
+      } catch (error) {
+        throw new AudioPreparationError("AUDIO_NORMALIZATION_FAILED", audioProcessorDetails("ffmpeg", error));
       }
       providerFormat = "wav";
     }
@@ -49,10 +82,13 @@ export async function prepareNaqshAudio(
       ], { timeout: 10_000, maxBuffer: 1024 });
       durationSeconds = Number(stdout.trim());
       if (!Number.isFinite(durationSeconds) || durationSeconds <= 0) {
-        throw new Error("missing duration");
+        throw new AudioPreparationError("AUDIO_DURATION_UNAVAILABLE", {
+          processor: "ffprobe", processorFailure: "invalid_duration",
+        });
       }
-    } catch {
-      throw new AudioPreparationError("AUDIO_DURATION_UNAVAILABLE");
+    } catch (error) {
+      if (error instanceof AudioPreparationError) throw error;
+      throw new AudioPreparationError("AUDIO_DURATION_UNAVAILABLE", audioProcessorDetails("ffprobe", error));
     }
     return {
       buffer: preparedPath === input ? original : await readFile(preparedPath),

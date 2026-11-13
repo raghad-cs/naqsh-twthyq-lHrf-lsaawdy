@@ -34,7 +34,7 @@ import {
   AssistantDraftConflictError,
   runAssistantTurn,
 } from "../lib/naqsh-assistant-turn";
-import { prepareNaqshAudio } from "../lib/naqsh-audio";
+import { AudioPreparationError, prepareNaqshAudio } from "../lib/naqsh-audio";
 import { AssistantBudget, AssistantTurnCache, assistantFingerprint } from "../lib/naqsh-assistant-guard";
 
 const router: IRouter = Router();
@@ -605,8 +605,13 @@ router.post("/naqsh/transcription", async (req, res): Promise<void> => {
           stage,
           ...uploadMetadata,
           ...safeAudioErrorMetadata(error),
+          ...(error instanceof AudioPreparationError ? error.diagnostics : {}),
         }, "Naqsh transcription stopped before provider");
-        res.status(422).json({ error: "تعذّر التحقق من مدة الملف. استخدمي تسجيلًا آخر أو تابعي بالكتابة." });
+        const unavailable = error instanceof AudioPreparationError
+          && ["not_found", "permission_denied"].includes(error.diagnostics?.processorFailure ?? "");
+        res.status(unavailable ? 503 : 422).json({ error: unavailable
+          ? "أداة معالجة الصوت غير متاحة على الخادم حاليًا. بقي تسجيلك محفوظًا؛ لا حاجة لإعادة تسجيله."
+          : "تعذّر تجهيز التسجيل والتحقق من مدته على الخادم. بقي تسجيلك محفوظًا ولم يُرسل إلى خدمة التحويل." });
         return;
       }
       const durationSeconds = prepared.durationSeconds;

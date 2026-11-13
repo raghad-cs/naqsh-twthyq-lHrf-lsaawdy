@@ -1,6 +1,8 @@
 import app from "./app";
 import { logger } from "./lib/logger";
 import { seedNaqshCatalog } from "./lib/seed-naqsh-catalog";
+import { AudioPreparationError } from "./lib/naqsh-audio";
+import { verifyNaqshAudioRuntime } from "./lib/naqsh-audio-selftest";
 
 const rawPort = process.env["PORT"];
 
@@ -26,6 +28,19 @@ async function start() {
     }
 
     logger.info({ port }, "Server listening");
+    if (process.env.NODE_ENV === "production" && process.env.NAQSH_TRANSCRIPTION_ENABLED === "true") {
+      // Non-blocking: a failed audio check must not take writing or browsing offline.
+      void verifyNaqshAudioRuntime().then((result) => {
+        logger.info({ stage: "audio_runtime_selftest", ...result }, "Naqsh audio runtime self-test passed");
+      }).catch((error: unknown) => {
+        logger.warn({
+          stage: "audio_runtime_selftest",
+          preparationCode: error instanceof AudioPreparationError ? error.code : "UNKNOWN",
+          ...(error instanceof AudioPreparationError ? error.diagnostics : {}),
+          providerCalled: false,
+        }, "Naqsh audio runtime self-test failed");
+      });
+    }
   });
 }
 

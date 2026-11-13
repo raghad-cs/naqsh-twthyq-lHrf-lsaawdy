@@ -3,3 +3,4 @@
 - [Naqsh schema updates](naqsh-db-schema.md) — development schema push hits an existing craft-slug index conflict; keep fixes additive and development-only.
 - [Naqsh paid AI consent](naqsh-ai-consent.md) — live AI tests require explicit approval; never buy credits or enable automatic reload for this project.
 - [Naqsh documentation journey](naqsh-documentation-flow.md) — reviewed text enters extraction and one-question follow-up; only the participant opens the final card.
+- [Naqsh production audio](naqsh-audio-runtime.md) — package audio tools explicitly and verify real WebM on the published server without provider calls.

@@ -5,10 +5,21 @@ import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
-import { AudioPreparationError, prepareNaqshAudio } from "./naqsh-audio";
+import { AudioPreparationError, audioProcessorDetails, prepareNaqshAudio } from "./naqsh-audio";
+import { verifyNaqshAudioRuntime } from "./naqsh-audio-selftest";
 
 const execute = promisify(execFile);
 globalThis.fetch = async () => { throw new Error("External requests forbidden in audio tests"); };
+
+test("the production self-test processes an actual 18-second streaming WebM without a provider", async () => {
+  const result = await verifyNaqshAudioRuntime();
+  assert.equal(result.fixture, "streaming_webm_18s");
+  assert.equal(result.fileSizeBytes, 8756);
+  assert.equal(result.outputFormat, "wav");
+  assert.equal(result.durationSeconds, 18);
+  assert.equal(result.originalUnchanged, true);
+  assert.equal(result.providerCalled, false);
+});
 
 test("browser-style WebM without duration is prepared as WAV before duration validation", async () => {
   const directory = await mkdtemp(join(tmpdir(), "naqsh-audio-test-"));
@@ -64,4 +75,39 @@ test("invalid audio is rejected locally without a provider", async () => {
     prepareNaqshAudio(Buffer.alloc(0), "wav", 120),
     (error) => error instanceof AudioPreparationError && error.code === "AUDIO_DURATION_UNAVAILABLE",
   );
+});
+
+test("missing ffmpeg and ffprobe retain only safe ENOENT diagnostics", async () => {
+  for (const [key, format, processor] of [
+    ["FFMPEG_PATH", "webm", "ffmpeg"],
+    ["FFPROBE_PATH", "wav", "ffprobe"],
+  ] as const) {
+    const previous = process.env[key];
+    process.env[key] = `/__naqsh_missing_processor__/${processor}`;
+    try {
+      await assert.rejects(prepareNaqshAudio(Buffer.from("fixture"), format, 120), (error) => {
+        assert.ok(error instanceof AudioPreparationError);
+        assert.equal(error.diagnostics?.processor, processor);
+        assert.equal(error.diagnostics?.processorFailure, "not_found");
+        assert.equal(error.diagnostics?.processorErrno, "ENOENT");
+        assert.ok(!JSON.stringify(error).includes("__naqsh_missing_processor__"));
+        return true;
+      });
+    } finally {
+      if (previous === undefined) delete process.env[key];
+      else process.env[key] = previous;
+    }
+  }
+});
+
+test("process diagnostics distinguish termination and exit without exposing stderr or paths", () => {
+  const details = audioProcessorDetails("ffmpeg", {
+    code: 1, stderr: "private recording content", path: "private filename",
+  });
+  assert.deepEqual(details, {
+    processor: "ffmpeg", processorFailure: "nonzero_exit", processorExitCode: 1, processorErrno: undefined,
+  });
+  assert.equal(audioProcessorDetails("ffprobe", { killed: true }).processorFailure, "terminated");
+  assert.equal(audioProcessorDetails("ffmpeg", { code: "EACCES" }).processorFailure, "permission_denied");
+  assert.ok(!JSON.stringify(details).includes("private"));
 });
