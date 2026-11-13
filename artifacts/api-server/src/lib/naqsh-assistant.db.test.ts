@@ -90,7 +90,7 @@ test("real database restores populated assistant fields and byte-identical origi
         });
         const [afterFollowUp] = await tx.select().from(naqshDraftsTable)
           .where(eq(naqshDraftsTable.id, id));
-        assert.equal(second.questionKey, "knowledgeHolderName");
+        assert.equal(second.questionKey, "uses");
         assert.equal(afterFollowUp.fields.locality, "غير موثّق");
         assert.equal(afterFollowUp.fields.craftName, "نسج السلال");
         assert.deepEqual(afterFollowUp.fields, second.fields);

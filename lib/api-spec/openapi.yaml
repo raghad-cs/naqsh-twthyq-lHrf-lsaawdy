@@ -248,8 +248,6 @@ paths:
                 $ref: "#/components/schemas/NaqshDraft"
         "401":
           description: Guest session required
-        "429":
-          description: Draft creation limit exceeded
         "400":
           description: Invalid draft
     get:
@@ -357,8 +355,6 @@ paths:
           description: Guest session required
         "404":
           description: Draft is not owned by this browser or cannot be submitted
-        "429":
-          description: Submission limit exceeded
   /naqsh/admin/submissions:
     get:
       operationId: listNaqshSubmissions

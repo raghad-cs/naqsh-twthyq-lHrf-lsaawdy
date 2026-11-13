@@ -523,6 +523,10 @@ router.post("/naqsh/assistant/next-question", async (req, res): Promise<void> =>
       res.status(429).json({ error: naqshProviderFailureMessage(providerFailure, "المساعد") });
       return;
     }
+    if (providerFailure.status) {
+      res.status(502).json({ error: naqshProviderFailureMessage(providerFailure, "المساعد") });
+      return;
+    }
     res.status(502).json({ error: "تعذّر الاتصال بخدمة المساعد. لم تتغير القصة الأصلية." });
   } finally {
     assistantRequestsInFlight.delete(lockKey);
@@ -675,6 +679,12 @@ router.post("/naqsh/transcription", async (req, res): Promise<void> => {
           res.setHeader("Retry-After", String(providerFailure.retryAfterSeconds));
         }
         res.status(429).json({
+          error: naqshProviderFailureMessage(providerFailure, "تحويل الصوت"),
+        });
+        return;
+      }
+      if (providerFailure.status) {
+        res.status(502).json({
           error: naqshProviderFailureMessage(providerFailure, "تحويل الصوت"),
         });
         return;

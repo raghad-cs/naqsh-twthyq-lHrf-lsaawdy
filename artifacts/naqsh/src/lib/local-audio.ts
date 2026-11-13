@@ -5,7 +5,14 @@ type StoredRecording = {
   key: string;
   blob: Blob;
   fileName: string;
+  recordingId?: string;
+  transcript?: string;
+  transcribedAt?: number;
 };
+
+function legacyRecordingId(key: string, recording: Pick<StoredRecording, "blob" | "fileName">) {
+  return `legacy:${key}:${recording.fileName}:${recording.blob.type}:${recording.blob.size}`;
+}
 
 function openDatabase(): Promise<IDBDatabase> {
   if (typeof indexedDB === "undefined") {
@@ -50,16 +57,61 @@ async function withStore<T>(
 }
 
 export function saveLocalRecording(key: string, blob: Blob, fileName: string) {
+  const recordingId = globalThis.crypto?.randomUUID?.()
+    ?? `recording-${Date.now()}-${blob.size}`;
   return withStore("readwrite", (store) =>
-    store.put({ key, blob, fileName } satisfies StoredRecording),
-  );
+    store.put({ key, blob, fileName, recordingId, transcript: "", transcribedAt: undefined } satisfies StoredRecording),
+  ).then(() => recordingId);
 }
 
 export async function readLocalRecording(key: string) {
   const value = await withStore<StoredRecording | undefined>("readonly", (store) =>
     store.get(key),
   );
-  return value ? { blob: value.blob, fileName: value.fileName } : null;
+  if (!value) return null;
+  return {
+    blob: value.blob,
+    fileName: value.fileName,
+    recordingId: value.recordingId || legacyRecordingId(key, value),
+    transcript: typeof value.transcript === "string" ? value.transcript : "",
+    transcribed: typeof value.transcribedAt === "number",
+  };
+}
+
+export async function saveLocalTranscript(
+  key: string,
+  recordingId: string,
+  transcript: string,
+) {
+  const database = await openDatabase();
+  return new Promise<boolean>((resolve, reject) => {
+    const transaction = database.transaction(STORE_NAME, "readwrite");
+    const store = transaction.objectStore(STORE_NAME);
+    const request = store.get(key);
+    let updated = false;
+    request.onsuccess = () => {
+      const existing = request.result as StoredRecording | undefined;
+      if (!existing) return;
+      const existingId = existing.recordingId || legacyRecordingId(key, existing);
+      if (existingId !== recordingId) return;
+      store.put({
+        ...existing,
+        recordingId,
+        transcript,
+        transcribedAt: existing.transcribedAt ?? Date.now(),
+      } satisfies StoredRecording);
+      updated = true;
+    };
+    transaction.oncomplete = () => { database.close(); resolve(updated); };
+    transaction.onerror = () => {
+      database.close();
+      reject(transaction.error ?? new Error("تعذّر حفظ نص التسجيل."));
+    };
+    transaction.onabort = () => {
+      database.close();
+      reject(transaction.error ?? new Error("لم يكتمل حفظ نص التسجيل."));
+    };
+  });
 }
 
 export function deleteLocalRecording(key: string) {
@@ -70,6 +122,13 @@ export async function moveLocalRecording(from: string, to: string) {
   if (from === to) return;
   const existing = await readLocalRecording(from);
   if (!existing) return;
-  await saveLocalRecording(to, existing.blob, existing.fileName);
+  await withStore("readwrite", (store) => store.put({
+    key: to,
+    blob: existing.blob,
+    fileName: existing.fileName,
+    recordingId: existing.recordingId,
+    transcript: existing.transcript,
+    transcribedAt: existing.transcribed ? Date.now() : undefined,
+  } satisfies StoredRecording));
   await deleteLocalRecording(from);
 }

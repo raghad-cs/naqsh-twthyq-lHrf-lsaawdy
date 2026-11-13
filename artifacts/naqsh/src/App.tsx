@@ -23,7 +23,7 @@ import { CRAFTS } from './data/crafts';
 import { SaudiRegionsMap } from './components/SaudiRegionsMap';
 import { AssistantConsent } from './components/AssistantConsent';
 import { AssistantWait, rememberAssistantWait, savedAssistantWait } from './components/AssistantWait';
-import { deleteLocalRecording, moveLocalRecording, readLocalRecording, saveLocalRecording } from './lib/local-audio';
+import { deleteLocalRecording, moveLocalRecording, readLocalRecording, saveLocalRecording, saveLocalTranscript } from './lib/local-audio';
 
 const queryClient = new QueryClient({ defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false }, mutations: { retry: false } } });
 const basePath = import.meta.env.BASE_URL.replace(/\/$/, '');
@@ -32,6 +32,27 @@ const EMPTY_FIELDS: NaqshDraftFields = {
   craftName: '', region: '', adminRegionSlug: null, locality: '', knowledgeHolderName: '',
   tools: '', materials: '', steps: '', uses: '', story: '', storytellerName: '',
 };
+const cleanDraftValue = (value: unknown) => {
+  if (typeof value !== 'string') return '';
+  const trimmed = value.trim();
+  return !trimmed || /^(?:null|undefined)$/i.test(trimmed) ? '' : trimmed;
+};
+function normalizeDraftFields(value: unknown): NaqshDraftFields {
+  const fields = value && typeof value === 'object' ? value as Record<string, unknown> : {};
+  return {
+    craftName: cleanDraftValue(fields.craftName),
+    region: cleanDraftValue(fields.region),
+    adminRegionSlug: cleanDraftValue(fields.adminRegionSlug) || null,
+    locality: cleanDraftValue(fields.locality),
+    knowledgeHolderName: cleanDraftValue(fields.knowledgeHolderName),
+    tools: cleanDraftValue(fields.tools),
+    materials: cleanDraftValue(fields.materials),
+    steps: cleanDraftValue(fields.steps),
+    uses: cleanDraftValue(fields.uses),
+    story: cleanDraftValue(fields.story),
+    storytellerName: cleanDraftValue(fields.storytellerName),
+  };
+}
 const QUESTIONS: Array<{ key: keyof NaqshDraftFields; title: string; prompt: string; hint: string; multiline?: boolean }> = [
   { key: 'craftName', title: 'اسم الحرفة', prompt: 'ما اسم الحرفة التي تتحدث عنها؟', hint: 'اكتب الاسم كما تعرفه، أو اختر حرفة من الدليل.' },
   { key: 'adminRegionSlug', title: 'المنطقة', prompt: 'في أي منطقة عرفت هذه الحرفة في تجربتك؟', hint: 'اختر منطقة ذكرتها أنت. يمكنك اختيار «لا أعرف» إن لم تتذكر.' },
@@ -52,11 +73,8 @@ const assistantConsentKey = (id: string) => ['naqsh-assistant-consent', id];
 const assistantErrorKey = (id: string) => ['naqsh-assistant-error', id];
 function assistantFailureMessage(error: unknown) {
   const failure = error as { status?: number; data?: { error?: unknown }; headers?: Headers };
-  if (failure.status === 429 && failure.headers?.get('Retry-After')) {
-    return 'وصلت إلى الحد المؤقت للمساعد. إجابتك محفوظة؛ يمكنك الانتظار أو متابعة الأسئلة المحفوظة دون المساعد.';
-  }
   return typeof failure.data?.error === 'string' ? failure.data.error
-    : failure.status === 429 ? 'وصلت إلى الحد المؤقت لطلبات المساعد. لم تكتمل المعالجة؛ النص والإجابات محفوظة.'
+    : failure.status === 429 ? 'رفض مزوّد المساعد الطلب. بقيت إجابتك في الحقل، ولم يُعَد الطلب تلقائيًا.'
       : 'تعذّر إكمال المساعد. بقي النص والإجابات محفوظة؛ يمكنك إعادة المحاولة أو المتابعة يدويًا.';
 }
 
@@ -289,6 +307,7 @@ function AudioCapture({
   const [recording, setRecording] = useState(false);
   const [seconds, setSeconds] = useState(0);
   const [transcribing, setTranscribing] = useState(false);
+  const [savingAudio, setSavingAudio] = useState(false);
   const [transcript, setTranscript] = useState('');
   const [sendAudioConsent, setSendAudioConsent] = useState(false);
   const [expanded, setExpanded] = useState(false);
@@ -298,9 +317,17 @@ function AudioCapture({
   const chunks = useRef<Blob[]>([]);
   const startedAt = useRef(0);
   const requestInFlight = useRef(false);
+  const transcribedAudio = useRef<Blob | null>(null);
+  const recordingId = useRef('');
   const recordingStartPending = useRef(false);
   const audioSavePending = useRef(false);
   const audioUrl = useMemo(() => audioBlob ? URL.createObjectURL(audioBlob) : '', [audioBlob]);
+  const persistReviewedTranscript = (value: string) => {
+    if (!recordingId.current) return;
+    void saveLocalTranscript(storageKey, recordingId.current, value).catch(() => {
+      setAudioError('تعذّر حفظ نص التسجيل على هذا الجهاز. أبقِ الصفحة مفتوحة حتى تضيفه إلى البطاقة.');
+    });
+  };
 
   useEffect(() => {
     let active = true;
@@ -308,6 +335,9 @@ function AudioCapture({
       if (!active || !stored) return;
       setAudioBlob(stored.blob);
       setFileName(stored.fileName);
+      recordingId.current = stored.recordingId;
+      setTranscript(stored.transcript);
+      if (stored.transcribed) transcribedAudio.current = stored.blob;
       onHasAudio?.(true);
     }).catch(() => {
       if (active) setAudioError('تعذّر استعادة التسجيل المحفوظ على هذا الجهاز.');
@@ -336,10 +366,16 @@ function AudioCapture({
 
   const storeAudio = async (blob: Blob, name: string) => {
     audioSavePending.current = true;
+    setSavingAudio(true);
     try {
-      await saveLocalRecording(storageKey, blob, name);
+      const savedRecordingId = await saveLocalRecording(storageKey, blob, name);
       setAudioBlob(blob);
       setFileName(name);
+      recordingId.current = savedRecordingId;
+      setTranscript('');
+      transcribedAudio.current = null;
+      setSeconds(0);
+      setSendAudioConsent(false);
       onHasAudio?.(true);
       setAudioError('');
       onStorageError?.('');
@@ -347,12 +383,15 @@ function AudioCapture({
       const message = audioBlob ? 'تعذّر حفظ التسجيل الجديد؛ بقي التسجيل السابق محفوظًا.' : 'تعذّر حفظ التسجيل على هذا الجهاز. أعد المحاولة قبل المتابعة.';
       setAudioError(message);
       onStorageError?.(message);
-    } finally { audioSavePending.current = false; }
+    } finally {
+      audioSavePending.current = false;
+      setSavingAudio(false);
+    }
   };
 
   const startRecording = async () => {
     if (recordingStartPending.current || audioSavePending.current || recording || transcribing || continuationPending) return;
-    if (audioBlob && !window.confirm('هل تريد إعادة التسجيل؟ لن يُستبدل تسجيلك الحالي إلا بعد حفظ تسجيل جديد بنجاح، ولن يتغير النص أو البطاقة.')) return;
+    if (audioBlob && !window.confirm('هل تريد إعادة التسجيل؟ لن يُستبدل التسجيل إلا بعد حفظ الجديد. يبقى نص البطاقة والإجابات، ويُمسح فقط النص المحوّل غير المضاف لمنع خلط التسجيلين.')) return;
     setAudioError('');
     setSendAudioConsent(false);
     if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) {
@@ -377,7 +416,10 @@ function AudioCapture({
       chunks.current = [];
       mediaRecorder.ondataavailable = (event) => { if (event.data.size > 0) chunks.current.push(event.data); };
       mediaRecorder.onstop = () => {
+        // MediaRecorder dispatches the final dataavailable before stop. Build and
+        // persist only after that event, then unlock sending the audio.
         const blob = new Blob(chunks.current, { type: mediaRecorder.mimeType || 'audio/webm' });
+        chunks.current = [];
         activeStream.getTracks().forEach((track) => track.stop());
         stream.current = null;
         setRecording(false);
@@ -400,6 +442,7 @@ function AudioCapture({
       setSeconds(0);
       mediaRecorder.start(1000);
       setRecording(true);
+      setExpanded(true);
       onHasAudio?.(true);
       onBusyChange?.(true);
     } catch (error) {
@@ -422,6 +465,7 @@ function AudioCapture({
     const file = event.target.files?.[0];
     event.target.value = '';
     if (!file) return;
+    if (requestInFlight.current || transcribing || recording || audioSavePending.current || continuationPending) return;
     const extension = file.name.split('.').pop()?.toLowerCase() || '';
     if (file.size === 0) { setAudioError('الملف فارغ. اختر تسجيلًا آخر.'); return; }
     if (file.size > MAX_AUDIO_BYTES) { setAudioError('حجم الملف يتجاوز ٢٥ ميغابايت. اختر ملفًا أصغر.'); return; }
@@ -429,7 +473,7 @@ function AudioCapture({
       setAudioError('صيغة الملف غير مدعومة. اختر WAV أو MP3 أو M4A أو WebM أو OGG.');
       return;
     }
-    if (audioBlob && !window.confirm('هل تريد استبدال التسجيل الحالي بالملف المختار؟ لن يتغير النص أو البطاقة.')) return;
+    if (audioBlob && !window.confirm('هل تريد استبدال التسجيل الحالي؟ يبقى نص البطاقة والإجابات، ويُمسح فقط النص المحوّل غير المضاف لمنع خلط التسجيلين.')) return;
     setSendAudioConsent(false);
     onHasAudio?.(true);
     onBusyChange?.(true);
@@ -437,12 +481,15 @@ function AudioCapture({
   };
 
   const removeAudio = () => {
+    if (requestInFlight.current || transcribing || recording || audioSavePending.current) return;
     setAudioBlob(null);
     setFileName('');
     setTranscript('');
     setSendAudioConsent(false);
     setAudioError('');
     setSeconds(0);
+    transcribedAudio.current = null;
+    recordingId.current = '';
     onHasAudio?.(false);
     onStorageError?.('');
     onBusyChange?.(false);
@@ -450,20 +497,27 @@ function AudioCapture({
   };
 
   const transcribe = async () => {
-    if (!audioBlob || !isReady || requestInFlight.current) return;
+    if (!audioBlob || !isReady || requestInFlight.current || audioSavePending.current
+      || recorder.current?.state === 'recording' || transcribedAudio.current === audioBlob) return;
+    const requestedBlob = audioBlob;
+    const requestedFileName = fileName;
     requestInFlight.current = true;
     setTranscribing(true);
     setAudioError('');
     try {
       const form = new FormData();
-      form.append('audio', audioBlob, fileName || 'naqsh-recording.webm');
+      form.append('audio', requestedBlob, requestedFileName || 'naqsh-recording.webm');
       form.append('consentToTranscribe', 'true');
       const response = await fetch('/api/naqsh/transcription', { method: 'POST', body: form, credentials: 'include' });
-      if (response.status === 503) throw new Error('transcription-unavailable');
-      if (response.status === 413) throw new Error('file-too-large');
-      if (response.status === 429) throw new Error('rate-limited');
       if (!response.ok) {
         const body = await response.json().catch(() => ({})) as { error?: string };
+        if (response.status === 503) throw new Error('transcription-unavailable');
+        if (response.status === 413) throw new Error('file-too-large');
+        if (response.status === 429) {
+          const wait = retryAfterNotice(response.headers.get('Retry-After'));
+          throw new Error(`provider-error:${body.error || 'رفض مزوّد التحويل الطلب ولم يُعَد تلقائيًا.'}${wait}`);
+        }
+        if (response.status === 409) throw new Error(`server-error:${body.error || 'ما زال الطلب السابق قيد المعالجة.'}`);
         if (response.status === 422 && body.error?.includes('دقيقتين')) throw new Error('audio-too-long');
         if (response.status === 422 && body.error?.includes('نص واضح')) throw new Error('empty-transcript');
         if (response.status === 400 || response.status === 415) throw new Error(`server-error:${body.error || 'صيغة التسجيل غير مدعومة.'}`);
@@ -472,15 +526,27 @@ function AudioCapture({
       }
       const result = await response.json() as { text?: string };
       if (!result.text?.trim()) throw new Error('empty-transcript');
+      let stored = false;
+      try {
+        stored = await saveLocalTranscript(storageKey, recordingId.current, result.text);
+      } catch {
+        setAudioError('تم التحويل، لكن تعذّر حفظ النص على هذا الجهاز. راجعه وأضفه للبطاقة الآن، ولا حاجة لإعادة التحويل.');
+        setTranscript(result.text);
+        transcribedAudio.current = requestedBlob;
+        return;
+      }
+      if (!stored) throw new Error('recording-changed');
+      transcribedAudio.current = requestedBlob;
       setTranscript(result.text);
     } catch (error) {
       const code = error instanceof Error ? error.message : '';
       if (code === 'transcription-unavailable') setAudioError('خدمة التحويل غير مفعّلة بعد. بقي التسجيل كما هو، ويمكنك متابعة الكتابة.');
       else if (code === 'file-too-large') setAudioError('حجم التسجيل أكبر من الحد المسموح.');
-      else if (code === 'rate-limited') setAudioError('وصلت إلى الحد المؤقت لطلبات تحويل الصوت. بقي التسجيل محفوظًا؛ حاول لاحقًا أو تابع بالكتابة.');
       else if (code === 'audio-too-long') setAudioError('مدة الملف أطول من دقيقتين. قصّره ثم أعد اختياره.');
       else if (code === 'unsupported-file') setAudioError('صيغة التسجيل غير مدعومة.');
       else if (code === 'empty-transcript') setAudioError('لم يظهر كلام واضح في التسجيل. لم يتغير النص الأصلي.');
+      else if (code === 'recording-changed') setAudioError('تغيّر ملف التسجيل قبل حفظ نتيجة التحويل؛ بقيت النتيجة غير معتمدة. اختر التسجيل الحالي وابدأ خطوة التحويل يدويًا.');
+      else if (code.startsWith('provider-error:')) setAudioError(code.slice('provider-error:'.length));
       else if (code.startsWith('server-error:')) setAudioError(code.slice('server-error:'.length));
       else setAudioError('تعذّر الاتصال بخدمة التحويل. لم يتغير النص الأصلي؛ حاول لاحقًا.');
     } finally {
@@ -492,19 +558,19 @@ function AudioCapture({
   if (answerOnly) return <div className="audio-answer" data-testid="compact-answer-recording">
     {!expanded && <button type="button" className="button-quiet" onClick={() => { setExpanded(true); if (!audioBlob) void startRecording(); }} data-testid="button-voice-answer">{audioBlob ? 'عرض الإجابة الصوتية' : 'الإجابة بتسجيل صوتي'}</button>}
     {expanded && <>
-      {recording ? <div role="status">جارٍ التسجيل — {formatDuration(seconds)} <button type="button" className="button-secondary" onClick={stopRecording} data-testid="button-stop-recording">إيقاف</button></div> : <button type="button" className="button-quiet" disabled={continuationPending} onClick={() => { void startRecording(); }} data-testid="button-record-answer">{audioBlob ? 'إعادة تسجيل الإجابة' : 'تسجيل الإجابة'}</button>}
+      {recording ? <div role="status">جارٍ التسجيل — {formatDuration(seconds)} <button type="button" className="button-secondary" onClick={stopRecording} data-testid="button-stop-recording">إيقاف</button></div> : <button type="button" className="button-quiet" disabled={continuationPending || savingAudio || transcribing} onClick={() => { void startRecording(); }} data-testid="button-record-answer">{savingAudio ? 'جارٍ حفظ التسجيل…' : audioBlob ? 'إعادة تسجيل الإجابة' : 'تسجيل الإجابة'}</button>}
       {audioBlob && !recording && <><audio controls src={audioUrl} data-testid="audio-answer-preview" />{isReady ? <><label className="consent-row"><input type="checkbox" checked={sendAudioConsent} onChange={(event) => setSendAudioConsent(event.target.checked)} />أوافق على إرسال تسجيل الإجابة للتحويل</label><button type="button" className="button-secondary" disabled={!sendAudioConsent || transcribing || continuationPending} onClick={() => { void transcribe(); }} data-testid="button-transcribe-answer">{transcribing ? 'جارٍ التحويل…' : 'حوّل الإجابة إلى نص'}</button></> : <p className="input-hint">التحويل غير متاح حاليًا؛ يمكنك الاحتفاظ بالتسجيل والإجابة كتابةً.</p>}</>}
-      {transcript && <><label className="field-label" htmlFor="voice-answer-review">راجع إجابتك</label><textarea id="voice-answer-review" className="text-area" value={transcript} onChange={(event) => setTranscript(event.target.value)} maxLength={12000} /><button type="button" className="button-secondary" disabled={!transcript.trim() || continuationPending} onClick={() => { if (onTranscript(transcript) !== false) setTranscript(''); }} data-testid="button-use-voice-answer">استخدم هذه الإجابة</button></>}
+      {transcript && <><label className="field-label" htmlFor="voice-answer-review">راجع إجابتك</label><textarea id="voice-answer-review" className="text-area" value={transcript} onChange={(event) => { setTranscript(event.target.value); persistReviewedTranscript(event.target.value); }} maxLength={12000} /><button type="button" className="button-secondary" disabled={!transcript.trim() || continuationPending} onClick={() => { if (onTranscript(transcript) !== false) { setTranscript(''); persistReviewedTranscript(''); } }} data-testid="button-use-voice-answer">استخدم هذه الإجابة</button></>}
       {audioError && <div className="error-state" role="alert">{audioError}</div>}
       <button type="button" className="button-quiet" onClick={() => setExpanded(false)}>إخفاء التسجيل الصوتي للإجابة</button>
     </>}
   </div>;
 
-  if (compact) return audioBlob || recording ? <div className="audio-compact" data-testid="compact-recording">
-    <div className="audio-compact-heading"><strong>تسجيلك الصوتي</strong><button type="button" className="button-quiet" aria-expanded={expanded} onClick={() => setExpanded((open) => !open)} data-testid="button-toggle-recording">{expanded ? 'إخفاء التسجيل' : 'عرض التسجيل'}</button></div>
-    {expanded && <div className="audio-compact-content">
-      {audioBlob && <audio controls src={audioUrl} data-testid="audio-local-preview" />}
-      {recording ? <div><span role="status">جارٍ التسجيل — {formatDuration(seconds)}</span><button type="button" className="button-secondary" onClick={stopRecording} data-testid="button-stop-recording">إيقاف التسجيل</button></div> : <button type="button" className="button-quiet" disabled={continuationPending} onClick={() => { void startRecording(); }} data-testid="button-rerecord-compact">إعادة التسجيل</button>}
+  if (compact) return audioBlob || recording || savingAudio ? <div className="audio-compact" data-testid="compact-recording">
+    <div className="audio-compact-heading"><strong>تسجيلك الصوتي</strong><button type="button" className="button-quiet" disabled={recording || savingAudio} aria-expanded={expanded || recording || savingAudio} onClick={() => setExpanded((open) => !open)} data-testid="button-toggle-recording">{expanded || recording || savingAudio ? 'إخفاء التسجيل' : 'عرض التسجيل'}</button></div>
+    {(expanded || recording || savingAudio) && <div className="audio-compact-content">
+      {audioBlob && !recording && !savingAudio && <audio controls src={audioUrl} data-testid="audio-local-preview" />}
+      {recording ? <div><span role="status">جارٍ التسجيل — {formatDuration(seconds)}</span><button type="button" className="button-secondary" onClick={stopRecording} data-testid="button-stop-recording">إيقاف التسجيل</button></div> : savingAudio ? <p role="status">جارٍ حفظ التسجيل الجديد…</p> : <button type="button" className="button-quiet" disabled={continuationPending || transcribing} onClick={() => { void startRecording(); }} data-testid="button-rerecord-compact">إعادة التسجيل</button>}
       <p className="input-hint">الاستماع لا يرسل التسجيل. إعادة التسجيل لا تغيّر النص أو إجابات البطاقة.</p>
       {audioError && <div className="error-state" role="alert">{audioError}</div>}
     </div>}
@@ -513,21 +579,21 @@ function AudioCapture({
   return <div className={`audio-box${recording ? ' is-recording' : ''}`}>
     <div className="audio-box-heading"><strong>سجّل حكايتك</strong><p>يمكنك التسجيل حتى دقيقتين</p></div>
     <div className="audio-record-stage">
-      {recording ? <div className="audio-recording-state"><span className="audio-recording-label"><span className="audio-live-dot" /> جارٍ التسجيل</span><span className="audio-recording-time" data-testid="text-recording-timer">{formatDuration(seconds)} / ٢:٠٠</span><button type="button" className="button-danger audio-stop-button" onClick={stopRecording} data-testid="button-stop-recording"><Square aria-hidden="true" /> إيقاف التسجيل</button></div> : <button type="button" className="audio-record-button" onClick={() => { void startRecording(); }} data-testid="button-start-recording"><span className="audio-record-icon"><Mic aria-hidden="true" /></span><span>{audioBlob ? 'إعادة التسجيل' : 'ابدأ التسجيل'}</span></button>}
+      {recording ? <div className="audio-recording-state"><span className="audio-recording-label"><span className="audio-live-dot" /> جارٍ التسجيل</span><span className="audio-recording-time" data-testid="text-recording-timer">{formatDuration(seconds)} / ٢:٠٠</span><button type="button" className="button-danger audio-stop-button" onClick={stopRecording} data-testid="button-stop-recording"><Square aria-hidden="true" /> إيقاف التسجيل</button></div> : <button type="button" className="audio-record-button" disabled={savingAudio || transcribing || continuationPending} onClick={() => { void startRecording(); }} data-testid="button-start-recording"><span className="audio-record-icon"><Mic aria-hidden="true" /></span><span>{savingAudio ? 'جارٍ حفظ التسجيل…' : audioBlob ? 'إعادة التسجيل' : 'ابدأ التسجيل'}</span></button>}
     </div>
-    {audioBlob && !recording && <div className="audio-preview-panel">
+    {audioBlob && !recording && !savingAudio && <div className="audio-preview-panel">
       <strong>استمع إلى تسجيلك</strong>
       <audio controls src={audioUrl} data-testid="audio-local-preview" />
       <span className="audio-file-name">{fileName}</span>
       <div className="audio-conversion">
-        {isReady && <label className="consent-row audio-send-consent"><input type="checkbox" checked={sendAudioConsent} onChange={(event) => setSendAudioConsent(event.target.checked)} data-testid="check-consent-audio-send" /><span><strong>أوافق على إرسال التسجيل للتحويل إلى نص</strong><small>سيُرسل التسجيل إلى OpenAI عبر Replit AI Integrations بعد الضغط على الزر فقط.</small></span></label>}
-        <button type="button" className="button-primary" disabled={!isReady || !sendAudioConsent || statusLoading || statusError || transcribing} onClick={() => { void transcribe(); }} data-testid="button-transcribe-audio">{transcribing ? 'نحوّل حكايتك إلى نص…' : 'ابدأ توثيق حكايتي'}</button>
+        {isReady && <label className="consent-row audio-send-consent"><input type="checkbox" checked={sendAudioConsent} disabled={transcribing || savingAudio} onChange={(event) => setSendAudioConsent(event.target.checked)} data-testid="check-consent-audio-send" /><span><strong>أوافق على إرسال التسجيل للتحويل إلى نص</strong><small>سيُرسل التسجيل إلى OpenAI عبر Replit AI Integrations بعد الضغط على الزر فقط.</small></span></label>}
+        <button type="button" className="button-primary" disabled={!isReady || !sendAudioConsent || statusLoading || statusError || transcribing || savingAudio || recording || transcribedAudio.current === audioBlob} onClick={() => { void transcribe(); }} data-testid="button-transcribe-audio">{transcribing ? 'نحوّل حكايتك إلى نص…' : transcribedAudio.current === audioBlob ? 'تم التحويل؛ راجع النص أدناه' : 'ابدأ توثيق حكايتي'}</button>
         {statusLoading ? <p className="input-hint" data-testid="status-transcription-loading">جارٍ التحقق من التحويل…</p> : statusError ? <p className="input-hint" data-testid="status-transcription-error">تعذّر التحقق من التحويل الآن. لن يُرسل التسجيل؛ يمكنك متابعة الكتابة.</p> : isReady ? <p className="input-hint" data-testid="status-transcription">لن يُرسل التسجيل قبل موافقتك والضغط على الزر. راجع النص وعدّله قبل المتابعة.</p> : <p className="input-hint" data-testid="status-transcription-disabled">خدمة التحويل غير مفعّلة؛ لن يُرسل التسجيل. يمكنك الاحتفاظ به والانتقال إلى الكتابة.</p>}
       </div>
-      <div className="audio-secondary-actions"><button type="button" className="button-quiet" onClick={removeAudio} data-testid="button-remove-audio"><Trash2 aria-hidden="true" /> حذف التسجيل</button><label className="audio-upload-button"><Upload aria-hidden="true" /> رفع ملف صوتي<input type="file" accept="audio/*,.wav,.mp3,.m4a,.mp4,.webm,.ogg" onChange={chooseFile} data-testid="input-audio-file" /></label></div>
+      <div className="audio-secondary-actions"><button type="button" className="button-quiet" disabled={transcribing || savingAudio || requestInFlight.current || continuationPending} onClick={removeAudio} data-testid="button-remove-audio"><Trash2 aria-hidden="true" /> حذف التسجيل</button><label className="audio-upload-button"><Upload aria-hidden="true" /> رفع ملف صوتي<input type="file" disabled={transcribing || savingAudio || requestInFlight.current || continuationPending} accept="audio/*,.wav,.mp3,.m4a,.mp4,.webm,.ogg" onChange={chooseFile} data-testid="input-audio-file" /></label></div>
     </div>}
-    {!audioBlob && !recording && <div className="audio-secondary-actions audio-upload-only"><label className="audio-upload-button"><Upload aria-hidden="true" /> رفع ملف صوتي<input type="file" accept="audio/*,.wav,.mp3,.m4a,.mp4,.webm,.ogg" onChange={chooseFile} data-testid="input-audio-file" /></label></div>}
-    {transcript && <div className="transcript-review"><label className="field-label" htmlFor="transcript-review">راجع نص حكايتك</label><textarea id="transcript-review" className="text-area" value={transcript} maxLength={12000} disabled={continuationPending} onChange={(event) => setTranscript(event.target.value)} data-testid="input-transcript-review" />{reviewActions}<button type="button" className="button-secondary" disabled={!transcript.trim() || continueDisabled || continuationPending} onClick={() => { if (onTranscript(transcript.trim()) !== false) setTranscript(''); }} data-testid="button-apply-transcript">{continuationPending ? 'جارٍ حفظ النص واستخراج المعلومات…' : 'متابعة التوثيق'}</button>{onTranscriptManually && <button type="button" className="button-quiet" disabled={continuationPending} onClick={() => { if (onTranscriptManually(transcript.trim()) !== false) setTranscript(''); }} data-testid="button-apply-transcript-manually">احتفظ بالنص وتابع يدويًا</button>}<p className="input-hint">لن يستبدل النص الأصلي؛ سيُضاف بعده لتراجعه وتعدّله.</p></div>}
+    {!audioBlob && !recording && !savingAudio && <div className="audio-secondary-actions audio-upload-only"><label className="audio-upload-button"><Upload aria-hidden="true" /> رفع ملف صوتي<input type="file" disabled={transcribing || continuationPending} accept="audio/*,.wav,.mp3,.m4a,.mp4,.webm,.ogg" onChange={chooseFile} data-testid="input-audio-file" /></label></div>}
+    {transcript && !recording && !savingAudio && <div className="transcript-review"><label className="field-label" htmlFor="transcript-review">راجع نص حكايتك</label><textarea id="transcript-review" className="text-area" value={transcript} maxLength={12000} disabled={continuationPending} onChange={(event) => { setTranscript(event.target.value); persistReviewedTranscript(event.target.value); }} data-testid="input-transcript-review" />{reviewActions}<button type="button" className="button-secondary" disabled={!transcript.trim() || continueDisabled || continuationPending} onClick={() => { if (onTranscript(transcript.trim()) !== false) { setTranscript(''); persistReviewedTranscript(''); } }} data-testid="button-apply-transcript">{continuationPending ? 'جارٍ حفظ النص واستخراج المعلومات…' : 'متابعة التوثيق'}</button>{onTranscriptManually && <button type="button" className="button-quiet" disabled={continuationPending} onClick={() => { if (onTranscriptManually(transcript.trim()) !== false) { setTranscript(''); persistReviewedTranscript(''); } }} data-testid="button-apply-transcript-manually">احتفظ بالنص وتابع يدويًا</button>}<p className="input-hint">لن يستبدل النص الأصلي؛ سيُضاف بعده لتراجعه وتعدّله.</p></div>}
     {audioError && <div className="error-state" role="alert" data-testid="status-audio-error">{audioError}</div>}
     {showWritingSwitch && <button type="button" className="button-quiet audio-writing-switch" onClick={onSwitchToWriting} data-testid="button-switch-to-writing"><Pencil aria-hidden="true" /> انتقل إلى الكتابة مع الاحتفاظ بالتسجيل</button>}
   </div>;
@@ -542,6 +608,16 @@ function formatDuration(seconds: number) {
   const remainingSeconds = seconds % 60;
   const paddedSeconds = new Intl.NumberFormat('ar-SA', { minimumIntegerDigits: 2, maximumFractionDigits: 0 }).format(remainingSeconds);
   return `${toArabicDigits(minutes)}:${paddedSeconds}`;
+}
+
+function retryAfterNotice(header: string | null) {
+  if (!header) return '';
+  const seconds = Number(header);
+  const waitSeconds = Number.isFinite(seconds) && seconds > 0
+    ? Math.ceil(seconds)
+    : Math.ceil((Date.parse(header) - Date.now()) / 1000);
+  if (!Number.isFinite(waitSeconds) || waitSeconds <= 0) return '';
+  return ` وقت الانتظار الذي حدده المزوّد: ${toArabicDigits(waitSeconds)} ثانية.`;
 }
 
 function useLeaveWarning(enabled: boolean) {
@@ -712,14 +788,15 @@ function StatusBadge({ status }: { status: string }) {
 }
 
 function StorySummary({ fields }: { fields: NaqshDraftFields }) {
+  const safeFields = normalizeDraftFields(fields);
   const entries = QUESTIONS
     .filter(({ key }) => key !== 'story' && key !== 'storytellerName')
     .map(({ key, title }) => ({
       key,
       title,
-      value: key === 'adminRegionSlug' ? fields.region : fields[key],
+      value: key === 'adminRegionSlug' ? safeFields.region : safeFields[key],
     }))
-    .filter(({ value }) => typeof value === 'string' && value.trim() && value.trim() !== UNKNOWN);
+    .filter(({ value }) => cleanDraftValue(value) && value !== UNKNOWN);
 
   if (!entries.length) return null;
   return <section className="story-summary" data-testid="panel-story-summary">
@@ -779,16 +856,16 @@ function DraftPage() {
     return () => cancelAnimationFrame(frame);
   }, [guided, step, assistantPrompt, assistantFinished, Boolean(originalText)]);
   useLeaveWarning(Boolean(canSubmit && !submit.isPending));
-  const isAnswered = (values: NaqshDraftFields, key: keyof NaqshDraftFields) => {
-    if (key === 'adminRegionSlug') return Boolean(values.adminRegionSlug) || values.region.trim() === UNKNOWN;
-    const answer = values[key];
-    return typeof answer === 'string' && Boolean(answer.trim());
+  const isAnswered = (input: NaqshDraftFields, key: keyof NaqshDraftFields) => {
+    const values = normalizeDraftFields(input);
+    if (key === 'adminRegionSlug') return Boolean(values.adminRegionSlug) || values.region === UNKNOWN;
+    return Boolean(cleanDraftValue(values[key]));
   };
   const nextMissing = (values: NaqshDraftFields, after = -1) => QUESTIONS.findIndex(({ key }, i) => i > after && !isAnswered(values, key));
   useEffect(() => {
     if (draft && initialized.current !== id) {
       initialized.current = id;
-      const savedFields = { ...EMPTY_FIELDS, ...draft.fields };
+      const savedFields = normalizeDraftFields(draft.fields);
       setFields(savedFields);
       setOriginalText(draft.originalText);
       setConsentPublish(draft.consentToPublish);
@@ -810,7 +887,7 @@ function DraftPage() {
     update.mutate({ id, data: { originalText: nextOriginal, fields: nextFields } }, { onSuccess: (saved) => { qc.setQueryData(getGetNaqshDraftQueryKey(id), saved); setFields({ ...EMPTY_FIELDS, ...saved.fields }); setOriginalText(saved.originalText); setMessage('حُفظت التغييرات على الخادم.'); done?.(); }, onError: () => setError('تعذر حفظ التغييرات. بقيت مدخلاتك ظاهرة؛ أعد المحاولة.') });
   };
   const adoptAssistantFields = (result: NaqshAssistantOutput) => {
-    const returnedFields = { ...EMPTY_FIELDS, ...result.fields };
+    const returnedFields = normalizeDraftFields(result.fields);
     // The assistant endpoint already committed these fields. Do not PATCH a
     // second time with this component's potentially older originalText.
     qc.setQueryData<NaqshDraft>(getGetNaqshDraftQueryKey(id), (cached) => {
@@ -863,7 +940,7 @@ function DraftPage() {
     });
   };
   const requestAssistantQuestion = (unknown = false, confirmedReady = false) => {
-    if (assistantInFlight.current || askAssistant.isPending || update.isPending || (assistantRetryAt && assistantRetryAt > Date.now())) return;
+    if (assistantInFlight.current || askAssistant.isPending || update.isPending) return;
     if (!activeQuestion) return;
     if (!confirmedReady && assistantStatus.data?.status !== 'ready') { setError(assistantStatus.data?.message || 'المساعد غير متاح؛ أعد التحقق دون فقدان إجابتك.'); setAssistantRetry(unknown ? 'unknown' : 'answer'); return; }
     if (!assistantConsent) { setError('وافق على إرسال إجاباتك للمساعد قبل المتابعة.'); return; }
@@ -877,6 +954,15 @@ function DraftPage() {
       onSettled: () => { assistantInFlight.current = false; },
       onSuccess: showAssistantResult,
       onError: (requestError) => {
+        const preserved = { ...fields };
+        if (activeQuestion.key === 'adminRegionSlug') {
+          const selected = regionQuery.data?.find((region) => region.name === answer);
+          preserved.adminRegionSlug = unknown ? null : selected?.slug || null;
+          preserved.region = unknown ? UNKNOWN : selected?.name || answer;
+        } else {
+          preserved[activeQuestion.key] = unknown ? UNKNOWN : answer;
+        }
+        setFields(normalizeDraftFields(preserved));
         setAssistantRetry(unknown ? 'unknown' : 'answer');
         setAssistantRetryAt(rememberAssistantWait(id, requestError));
         setError(assistantFailureMessage(requestError));
@@ -906,11 +992,12 @@ function DraftPage() {
     });
   };
   const requestInitialAssistantQuestion = (confirmedReady = false) => {
-    if (assistantInFlight.current || askAssistant.isPending || update.isPending || (assistantRetryAt && assistantRetryAt > Date.now())) return;
+    if (assistantInFlight.current || askAssistant.isPending || update.isPending) return;
     if (!confirmedReady && assistantStatus.data?.status !== 'ready') { setError(assistantStatus.data?.message || 'المساعد غير متاح؛ النص محفوظ ولم يبدأ الاستخلاص.'); setAssistantRetry('initial'); return; }
     if (!assistantConsent) { setError('وافق على إرسال نص الحكاية للمساعد قبل الاستخراج.'); return; }
     if (!draft?.originalText.trim()) { setError('أضف نص الحكاية أولًا قبل طلب الاستخراج.'); return; }
-    if (editingOriginal || editingFields || originalText !== draft.originalText || Object.keys(EMPTY_FIELDS).some((key) => fields[key as keyof NaqshDraftFields] !== draft.fields[key as keyof NaqshDraftFields])) { setError('احفظ تعديلات النص والحقول قبل طلب الاستخراج.'); return; }
+    const savedFields = normalizeDraftFields(draft.fields);
+    if (editingOriginal || editingFields || originalText !== draft.originalText || Object.keys(EMPTY_FIELDS).some((key) => fields[key as keyof NaqshDraftFields] !== savedFields[key as keyof NaqshDraftFields])) { setError('احفظ تعديلات النص والحقول قبل طلب الاستخراج.'); return; }
     runInitialAssistantRequest();
   };
   const appendDraftTranscript = (text: string, smart = true) => {
@@ -925,9 +1012,10 @@ function DraftPage() {
   if (draftQuery.isLoading || (draft && initialized.current !== id)) return <div className="page-frame"><LoadingState label="جارٍ تحميل بطاقة التوثيق…" /></div>;
   if (draftQuery.isError || !draft) return <div className="page-frame"><div className="document-wrap document-panel empty-state"><span className="empty-icon"><CircleAlert aria-hidden="true" /></span><h2>لم نتمكن من فتح بطاقة التوثيق</h2><p>تحقق من الاتصال ثم أعد المحاولة، أو ابدأ توثيقًا جديدًا.</p><div className="hero-actions" style={{ justifyContent: 'center' }}><button type="button" className="button-primary" onClick={() => { void draftQuery.refetch(); }} data-testid="button-retry-draft"><RefreshCw aria-hidden="true" /> أعد المحاولة</button><Link href="/document" className="button-secondary" data-testid="link-new-document-error">ابدأ توثيقًا جديدًا</Link></div></div></div>;
   const activeQuestion = guided && !assistantFinished ? question : undefined;
+  const normalizedFields = normalizeDraftFields(fields);
   const hasStructuredFacts = ['craftName', 'region', 'locality', 'tools', 'materials', 'steps', 'uses'].some((key) => {
-    const item = fields[key as keyof NaqshDraftFields];
-    return Boolean(item?.trim() && item.trim() !== UNKNOWN);
+    const item = normalizedFields[key as keyof NaqshDraftFields];
+    return Boolean(cleanDraftValue(item) && item !== UNKNOWN);
   });
   const intake = canSubmit && !guided && !reviewExplicit && (intakeRequested || !hasStructuredFacts);
   const value = activeQuestion ? (fields[activeQuestion.key] ?? '') : '';
@@ -952,7 +1040,7 @@ function DraftPage() {
   };
   return <div className="page-frame appear"><section className="document-wrap"><div className="document-heading"><span className="eyebrow">بطاقة توثيق</span><h1 className="page-title">{guided ? assistantMode ? 'نكمّل حكايتك سؤالًا واحدًا كل مرة.' : 'سؤال واحد في كل مرة.' : 'بطاقة توثيقك'}</h1><p className="page-lead">النص الأصلي مستقل عن المعلومات المرجعية. هذه البطاقة لا تُعتمد إلا عبر المراجعة.</p></div>
     <div className="draft-state-line" data-testid="status-draft-state"><StatusBadge status={draft.status} />{draft.referenceCode && <span>الرقم المرجعي: {draft.referenceCode}</span>}{draft.statusNote && <span>{draft.statusNote}</span>}</div>
-    {(error || assistantRetryAt) && <div className="error-state" role="alert" data-testid="status-draft-error">{error || 'توقف المساعد مؤقتًا عند حد الاستخدام؛ المعلومات المحفوظة متاحة.'}{assistantRetryAt && <AssistantWait until={assistantRetryAt} onElapsed={() => setAssistantRetryAt(null)} />}{assistantRetry && <button type="button" className="button-secondary" disabled={Boolean(assistantRetryAt && assistantRetryAt > Date.now()) || askAssistant.isPending || update.isPending} onClick={async () => { const status = await assistantStatus.refetch(); if (status.data?.status !== 'ready') { setError(status.data?.message || 'المساعد غير متاح الآن.'); return; } if (assistantRetry === 'initial') requestInitialAssistantQuestion(true); else requestAssistantQuestion(assistantRetry === 'unknown', true); }} data-testid="button-retry-assistant">إعادة محاولة المساعد</button>}{(assistantRetry || assistantRetryAt) && <button type="button" className="button-quiet" disabled={askAssistant.isPending || update.isPending} onClick={() => { setAssistantMode(false); setAssistantRetry(null); setError(''); setGuided(true); if (!guided) setStep(Math.max(nextMissing(fields), 0)); setLocation(`/draft/${id}?guided=1`); }} data-testid="button-continue-saved-manually">تابع من هنا دون المساعد</button>}</div>}{message && <div className="saving-state" role="status" data-testid="status-draft-message"><Check aria-hidden="true" />{message}</div>}
+    {(error || assistantRetryAt) && <div className="error-state" role="alert" data-testid="status-draft-error">{error || 'أعاد مزوّد المساعد وقت انتظار؛ المعلومات المحفوظة متاحة.'}{assistantRetryAt && <AssistantWait until={assistantRetryAt} onElapsed={() => setAssistantRetryAt(null)} />}{assistantRetry && <button type="button" className="button-secondary" disabled={askAssistant.isPending || update.isPending} onClick={async () => { const status = await assistantStatus.refetch(); if (status.data?.status !== 'ready') { setError(status.data?.message || 'المساعد غير متاح الآن.'); return; } if (assistantRetry === 'initial') requestInitialAssistantQuestion(true); else requestAssistantQuestion(assistantRetry === 'unknown', true); }} data-testid="button-retry-assistant">إعادة محاولة المساعد</button>}{(assistantRetry || assistantRetryAt) && <button type="button" className="button-quiet" disabled={askAssistant.isPending || update.isPending} onClick={() => { setAssistantMode(false); setAssistantRetry(null); setError(''); setGuided(true); if (!guided) setStep(Math.max(nextMissing(fields), 0)); setLocation(`/draft/${id}?guided=1`); }} data-testid="button-continue-saved-manually">تابع من هنا دون المساعد</button>}</div>}{message && <div className="saving-state" role="status" data-testid="status-draft-message"><Check aria-hidden="true" />{message}</div>}
     {intake ? <div className="document-panel" data-testid="panel-assistant-intake"><h2>نستخرج معلومات الحرفة قبل تجهيز البطاقة</h2><p>النص محفوظ كما راجعته. لم تُجهّز بطاقة التوثيق النهائية بعد.</p><div className="review-original" data-testid="text-original-review">{draft.originalText}</div><AssistantConsent ready={assistantStatus.data?.status === 'ready'} loading={assistantStatus.isLoading} failed={assistantStatus.isError} message={assistantStatus.data?.message} checked={assistantConsent} onChange={setAssistantConsent} onRetry={() => { void assistantStatus.refetch(); }} /><div className="form-actions"><button type="button" className="button-primary" disabled={!assistantConsent || assistantStatus.data?.status !== 'ready' || askAssistant.isPending} onClick={() => requestInitialAssistantQuestion()} data-testid="button-assistant-review">{askAssistant.isPending ? 'جارٍ استخراج معلومات الحرفة…' : 'متابعة التوثيق'}</button><button type="button" className="button-quiet" disabled={askAssistant.isPending} onClick={() => { setAssistantMode(false); setAssistantFinished(false); setStep(Math.max(nextMissing(fields), 0)); setGuided(true); setLocation(`/draft/${id}?guided=1`); }} data-testid="button-manual-guidance">استكمل يدويًا دون المساعد</button></div></div> : guided && !activeQuestion ? <div className="document-panel" data-testid="panel-guidance-complete"><StorySummary fields={fields} /><h2>حُفظت المعلومات التي ذكرتها</h2><p>لا توجد أسئلة ناقصة أخرى. لن نفتح البطاقة النهائية قبل اختيارك تجهيزها.</p><button type="button" className="button-primary" onClick={() => { setGuided(false); setLocation(`/draft/${id}?review=1${assistantMode ? '&smart=1' : ''}`); }} data-testid="button-finish-review">جهّز بطاقة التوثيق</button></div> : guided && activeQuestion ? <div className="document-panel">{assistantMode ? <StorySummary fields={fields} /> : <div className="guide-progress" aria-label={`السؤال ${step + 1} من ${QUESTIONS.length}`}>{QUESTIONS.map((q, i) => <span className={i <= step ? 'done' : ''} key={q.key} />)}</div>}<div className="editor-title"><h2>{activeQuestion.title}</h2><span className="step-count">{assistantMode ? 'سؤال متابعة' : `السؤال ${step + 1} من ${QUESTIONS.length}`}</span></div><p className="question-prompt" data-testid="text-current-question">{assistantPrompt || activeQuestion.prompt}</p>
       <label className="field-label" htmlFor={`draft-${activeQuestion.key}`}>{activeQuestion.title}</label>{activeQuestion.key === 'craftName' ? <><input id={`draft-${activeQuestion.key}`} className="text-input" list="craft-name-options" value={value === UNKNOWN ? '' : value} maxLength={160} onChange={(event) => setFields((current) => ({ ...current, craftName: event.target.value }))} placeholder="اكتب اسم الحرفة كما تعرفه" data-testid="input-draft-craftName" /><datalist id="craft-name-options">{CRAFTS.map((craft) => <option value={craft.name} key={craft.slug} />)}</datalist></> : activeQuestion.key === 'adminRegionSlug' ? <select id={`draft-${activeQuestion.key}`} className="select-input" value={fields.adminRegionSlug || ''} onChange={(event) => { const selected = regionQuery.data?.find((region) => region.slug === event.target.value); setFields((current) => ({ ...current, adminRegionSlug: selected?.slug || null, region: selected?.name || '' })); }} data-testid="select-draft-region"><option value="">اختر المنطقة</option>{(regionQuery.data || []).map((region) => <option key={region.slug} value={region.slug}>{region.name}</option>)}</select> : activeQuestion.multiline ? <textarea id={`draft-${activeQuestion.key}`} className="text-area" value={value === UNKNOWN ? '' : value} maxLength={activeQuestion.key === 'steps' ? 4000 : activeQuestion.key === 'story' ? 8000 : 2000} onChange={(event) => setFields((current) => ({ ...current, [activeQuestion.key]: event.target.value }))} placeholder="اكتب ما تعرفه..." data-testid={`input-draft-${activeQuestion.key}`} /> : <input id={`draft-${activeQuestion.key}`} className="text-input" value={value === UNKNOWN ? '' : value} maxLength={activeQuestion.key === 'locality' ? 120 : 160} onChange={(event) => setFields((current) => ({ ...current, [activeQuestion.key]: event.target.value }))} placeholder="اكتب ما تعرفه..." data-testid={`input-draft-${activeQuestion.key}`} />}
       <p className="input-hint">{activeQuestion.hint}</p><AudioCapture compact storageKey={`draft-${id}`} isReady={transcription.data?.status === 'ready'} statusLoading={transcription.isLoading} statusError={transcription.isError} continuationPending={askAssistant.isPending || update.isPending} onTranscript={applyGuidedTranscript} />
@@ -966,9 +1054,9 @@ function DraftPage() {
           <div className="editor-title"><h2>النص الأصلي</h2><button type="button" className="button-quiet" disabled={askAssistant.isPending} onClick={() => { setEditingOriginal((v) => !v); setOriginalText(draft.originalText); }} data-testid="button-toggle-original-edit"><Pencil aria-hidden="true" /> {editingOriginal ? 'إغلاق التعديل' : 'تعديل النص'}</button></div>
           {editingOriginal ? <div className="original-edit"><label className="field-label" htmlFor="edit-original-text">النص كما تود حفظه</label><textarea id="edit-original-text" className="text-area" maxLength={12000} value={originalText} onChange={(e) => setOriginalText(e.target.value)} data-testid="input-edit-original" /><button type="button" className="button-primary" onClick={() => save(fields, originalText, () => setEditingOriginal(false))} data-testid="button-save-original-edit"><Save aria-hidden="true" /> احفظ النص الأصلي</button></div> : <div className="review-original" data-testid="text-original-review">{draft.originalText || 'لا يوجد نص محفوظ.'}</div>}
           <AudioCapture compact storageKey={`draft-${id}`} isReady={transcription.data?.status === 'ready'} statusLoading={transcription.isLoading} statusError={transcription.isError} onTranscript={(text) => appendDraftTranscript(text)} continuationPending={update.isPending || askAssistant.isPending} />
-           <h2 className="subsection-title">حقول الرواية</h2>{editingFields ? <><div className="review-grid">{QUESTIONS.map(({ key, title, multiline }) => <label className="review-item review-edit-item" key={key} data-testid={`field-review-${key}`}><span>{title}</span>{key === 'craftName' ? <input className="text-input" list="craft-name-options" value={fields.craftName === UNKNOWN ? '' : fields.craftName} maxLength={160} onChange={(event) => setFields((current) => ({ ...current, craftName: event.target.value }))} data-testid={`input-edit-${key}`} /> : key === 'adminRegionSlug' ? <select className="select-input" value={fields.adminRegionSlug || ''} onChange={(event) => { const selected = regionQuery.data?.find((region) => region.slug === event.target.value); setFields((current) => ({ ...current, adminRegionSlug: selected?.slug || null, region: selected?.name || '' })); }} data-testid={`input-edit-${key}`}><option value="">غير موثّق</option>{(regionQuery.data || []).map((region) => <option value={region.slug} key={region.slug}>{region.name}</option>)}</select> : multiline ? <textarea className="text-area" maxLength={key === 'steps' ? 4000 : key === 'story' ? 8000 : 2000} value={(fields[key] ?? '') === UNKNOWN ? '' : fields[key] ?? ''} onChange={(event) => setFields((current) => ({ ...current, [key]: event.target.value }))} data-testid={`input-edit-${key}`} /> : <input className="text-input" maxLength={key === 'locality' ? 120 : key === 'storytellerName' || key === 'knowledgeHolderName' ? 160 : 2000} value={(fields[key] ?? '') === UNKNOWN ? '' : fields[key] ?? ''} onChange={(event) => setFields((current) => ({ ...current, [key]: event.target.value }))} data-testid={`input-edit-${key}`} />}</label>)}</div><div className="form-actions"><span className="step-count">النص والحقول منفصلان</span><button type="button" className="button-primary" onClick={saveAllFields} disabled={update.isPending} data-testid="button-save-fields"><Save aria-hidden="true" /> احفظ الحقول</button></div></> : <div className="review-grid">{QUESTIONS.map(({ key, title }) => <div className="review-item" key={key} data-testid={`field-review-${key}`}><span>{title}</span><strong>{key === 'adminRegionSlug' ? draft.fields.region || UNKNOWN : draft.fields[key] || UNKNOWN}</strong></div>)}</div>}
+    <h2 className="subsection-title">حقول الرواية</h2>{editingFields ? <><div className="review-grid">{QUESTIONS.map(({ key, title, multiline }) => <label className="review-item review-edit-item" key={key} data-testid={`field-review-${key}`}><span>{title}</span>{key === 'craftName' ? <input className="text-input" list="craft-name-options" value={fields.craftName === UNKNOWN ? '' : fields.craftName} maxLength={160} onChange={(event) => setFields((current) => ({ ...current, craftName: event.target.value }))} data-testid={`input-edit-${key}`} /> : key === 'adminRegionSlug' ? <select className="select-input" value={fields.adminRegionSlug || ''} onChange={(event) => { const selected = regionQuery.data?.find((region) => region.slug === event.target.value); setFields((current) => ({ ...current, adminRegionSlug: selected?.slug || null, region: selected?.name || '' })); }} data-testid={`input-edit-${key}`}><option value="">غير موثّق</option>{(regionQuery.data || []).map((region) => <option value={region.slug} key={region.slug}>{region.name}</option>)}</select> : multiline ? <textarea className="text-area" maxLength={key === 'steps' ? 4000 : key === 'story' ? 8000 : 2000} value={(fields[key] ?? '') === UNKNOWN ? '' : fields[key] ?? ''} onChange={(event) => setFields((current) => ({ ...current, [key]: event.target.value }))} data-testid={`input-edit-${key}`} /> : <input className="text-input" maxLength={key === 'locality' ? 120 : key === 'storytellerName' || key === 'knowledgeHolderName' ? 160 : 2000} value={(fields[key] ?? '') === UNKNOWN ? '' : fields[key] ?? ''} onChange={(event) => setFields((current) => ({ ...current, [key]: event.target.value }))} data-testid={`input-edit-${key}`} />}</label>)}</div><div className="form-actions"><span className="step-count">النص والحقول منفصلان</span><button type="button" className="button-primary" onClick={saveAllFields} disabled={update.isPending} data-testid="button-save-fields"><Save aria-hidden="true" /> احفظ الحقول</button></div></> : <div className="review-grid">{QUESTIONS.map(({ key, title }) => { const safeFields = normalizeDraftFields(draft.fields); const value = key === 'adminRegionSlug' ? safeFields.region : safeFields[key]; return <div className="review-item" key={key} data-testid={`field-review-${key}`}><span>{title}</span><strong>{cleanDraftValue(value) || UNKNOWN}</strong></div>; })}</div>}
         </div></div>
-        {!assistantMode && assistantStatus.data?.status === 'ready' && <section className="assistant-consent-panel"><p>يمكن للمساعد استخراج ما ورد في نصك فقط، ثم اقتراح سؤال واحد عن أهم تفصيل ناقص. يتطلب ذلك إرسال النص إلى OpenAI عبر Replit AI Integrations.</p><label className="consent-row"><input type="checkbox" checked={assistantConsent} onChange={(event) => setAssistantConsent(event.target.checked)} data-testid="check-consent-assistant-send" /><span><strong>أوافق على إرسال نص حكايتي للمساعد</strong><small>لا يضيف المساعد معلومات من معرفته العامة، ويمكنك متابعة البطاقة يدويًا بدلًا من ذلك.</small></span></label><button type="button" className="button-primary" onClick={() => requestInitialAssistantQuestion()} disabled={!assistantConsent || askAssistant.isPending || update.isPending || editingOriginal || !draft.originalText.trim()} data-testid="button-assistant-review">{askAssistant.isPending ? 'جارٍ استخراج ما ورد في الحكاية…' : 'استخرج ما ورد في حكايتي'}</button></section>}
+        {!assistantMode && assistantStatus.data?.status === 'ready' && <section className="assistant-consent-panel"><p>يمكن للمساعد استخراج ما ورد في نصك فقط، ثم اقتراح سؤال واحد عن أهم تفصيل ناقص. يتطلب ذلك إرسال النص إلى OpenAI عبر Replit AI Integrations.</p><label className="consent-row"><input type="checkbox" checked={assistantConsent} onChange={(event) => setAssistantConsent(event.target.checked)} data-testid="check-consent-assistant-send" /><span><strong>أوافق على إرسال نص حكايتي للمساعد</strong><small>لا يضيف المساعد معلومات من معرفته العامة، ويمكنك متابعة البطاقة يدويًا بدلًا من ذلك.</small></span></label><p className="input-hint">{!assistantConsent ? 'وافق على إرسال النص قبل بدء الاستخلاص.' : !draft.originalText.trim() ? 'أضف نص الحكاية أولًا.' : editingOriginal ? 'احفظ تعديل النص قبل الاستخلاص.' : askAssistant.isPending ? 'يجري طلب واحد الآن؛ لا ترسل طلبًا آخر.' : 'سيبدأ الاستخلاص عند الضغط على الزر.'}</p><button type="button" className="button-primary" onClick={() => requestInitialAssistantQuestion()} disabled={!assistantConsent || askAssistant.isPending || update.isPending || editingOriginal || !draft.originalText.trim()} data-testid="button-assistant-review">{askAssistant.isPending ? 'جارٍ استخراج ما ورد في الحكاية…' : 'استخرج ما ورد في حكايتي'}</button></section>}
         {assistantStatus.data?.status !== 'ready' && <div className="notice" data-testid="status-draft-assistant"><Hand aria-hidden="true" /><span>{assistantStatus.isLoading ? 'جارٍ التحقق من حالة المساعد…' : assistantStatus.isError ? 'تعذر التحقق من حالة المساعد؛ التوثيق اليدوي متاح.' : assistantStatus.data?.message || 'المساعد غير مهيأ؛ يمكنك متابعة الحقول يدويًا.'}</span></div>}
         <div className="form-actions"><span className="step-count">معلومات البطاقة محفوظة</span><div className="answer-actions"><button type="button" className="button-secondary" onClick={() => { const next = nextMissing(fields); if (next < 0) { setEditingFields(true); return; } setStep(next); setGuided(true); setLocation(`/draft/${id}?guided=1`); }} data-testid="button-continue-documentation"><Pencil aria-hidden="true" /> استكمل الحقول</button></div></div>
         {canSubmit ? <section className="consent-panel"><span className="eyebrow">قبل الإرسال للمراجعة</span><h2>موافقتان منفصلتان</h2><label className="consent-row"><input type="checkbox" checked={consentPublish} onChange={(event) => setConsentPublish(event.target.checked)} data-testid="check-consent-publish" /><span><strong>أوافق على النشر بعد الاعتماد</strong><small>لن تصبح الرواية عامة قبل اعتماد فريق المراجعة.</small></span></label><fieldset className="attribution-choice"><legend>كيف تود أن تُنسب الرواية؟</legend><label className="consent-row"><input type="radio" name={`attribution-${id}`} checked={consentAttribution === true} onChange={() => setConsentAttribution(true)} data-testid="radio-consent-attribution-name" /><span><strong>أوافق على إظهار الاسم الذي أدخلته</strong></span></label><label className="consent-row"><input type="radio" name={`attribution-${id}`} checked={consentAttribution === false} onChange={() => setConsentAttribution(false)} data-testid="radio-consent-attribution-anonymous" /><span><strong>أوافق على النشر دون إظهار اسمي</strong><small>ستظهر الرواية باسم «راوٍ غير منسوب». راجع القصة أيضًا حتى لا تتضمن اسمك داخل نصها.</small></span></label></fieldset><button type="button" className="button-primary" onClick={submitDraft} disabled={submit.isPending} data-testid="button-submit-review">{submit.isPending ? 'جارٍ الإرسال…' : 'أرسل للمراجعة'} <ArrowLeft aria-hidden="true" /></button><p className="input-hint">الإرسال يغيّر الحالة إلى «بانتظار المراجعة» فقط؛ لا يمكنك اعتماد روايتك بنفسك.</p></section> : <div className="notice" data-testid="status-submission-locked"><LockKeyhole aria-hidden="true" /><span>لا يمكن تعديل أو إعادة إرسال هذه البطاقة من حالتها الحالية.</span></div>}

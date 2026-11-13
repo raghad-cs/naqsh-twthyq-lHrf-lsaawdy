@@ -13,7 +13,7 @@ Once the user has approved service activation, keep both assistant and transcrip
 
 **Why:** The user repeatedly encountered disabled conversion after approving it and explicitly instructed that both services remain enabled after inspection.
 
-**How to apply:** Bound tests with request interception and explicit call counts, retain per-send consent and server request limits, and stop external calls on billing problems without changing billing or automatic reload.
+**How to apply:** Bound each test with explicit call counts. Retain per-send consent, validation, and in-flight duplicate protection, but do not add artificial per-session or per-hour application quotas to interrupt a documentation session. Stop external calls on billing problems without changing billing or automatic reload.
 
 The approved activation includes the published production app, not only the workspace preview. A ready preview is not evidence that production is enabled.
 

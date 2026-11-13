@@ -12,6 +12,7 @@ import {
   type AssistantOutput,
 } from "./naqsh-assistant";
 import { normalizedNaqshFields } from "./naqsh-response";
+import { naqshProviderFailure, naqshProviderFailureMessage } from "./naqsh-provider-error";
 import {
   AssistantDraftConflictError,
   runAssistantTurn,
@@ -67,6 +68,114 @@ test("an explicitly mentioned Al-Ahsa locality links to Eastern without changing
   const next = selectAssistantQuestion(merged, { questionKey: "tools", question: "ما الأدوات المستخدمة؟" });
   assert.equal(next.questionKey, "tools");
   assert.equal(next.finished, false);
+});
+
+test("the full extraction and follow-up journey preserves known facts and advances without a turn cap", async () => {
+  const story = "أبي أوثق حرفة صناعة الخوص في الأحساء. يستخدمون أوراق النخيل لصناعة السلال وسفرة الطعام. يجهزون الخوص وينقعونه بالماء عشان يلين، وبعدها يجدلونه ويشكلونه حسب القطعة المطلوبة";
+  let saved = normalizedNaqshFields({ story });
+  let providerCalls = 0;
+  const first = await runAssistantTurn({
+    originalText: story, answer: "", firstQuestion: true, currentFields: saved, regions,
+  }, {
+    complete: async () => {
+      providerCalls++;
+      return completion(output({
+        craftName: "صناعة الخوص", region: "الأحساء", locality: "الأحساء",
+        materials: "أوراق النخيل", uses: "صناعة السلال وسفرة الطعام",
+        steps: "تجهيز الخوص ونقعه بالماء حتى يلين، ثم جدله وتشكيله حسب القطعة المطلوبة",
+      }, "tools", "ما الأدوات المستخدمة؟"));
+    },
+    saveFields: async (fields) => { saved = structuredClone(fields); return structuredClone(saved); },
+  });
+  assert.equal(first.fields.craftName, "صناعة الخوص");
+  assert.equal(first.fields.locality, "الأحساء");
+  assert.equal(first.fields.adminRegionSlug, "eastern");
+  assert.equal(first.fields.region, "المنطقة الشرقية");
+  assert.equal(first.fields.materials, "أوراق النخيل");
+  assert.equal(first.fields.uses, "صناعة السلال وسفرة الطعام");
+  assert.match(first.fields.steps, /ينقعه بالماء|نقعه بالماء/);
+  assert.equal(first.fields.story, story);
+  assert.equal(first.questionKey, "tools");
+
+  // Match route behavior: persist the participant's answer before requesting
+  // the next single question.
+  saved = { ...saved, tools: "وعاء للنقع وسكين صغيرة" };
+  const second = await runAssistantTurn({
+    originalText: story, answer: "وعاء للنقع وسكين صغيرة", firstQuestion: false,
+    currentFields: saved, regions,
+  }, {
+    complete: async () => {
+      providerCalls++;
+      return completion(output({}, "tools", "ما الأدوات المستخدمة؟"));
+    },
+    saveFields: async (fields) => { saved = structuredClone(fields); return structuredClone(saved); },
+  });
+  assert.equal(second.fields.tools, "وعاء للنقع وسكين صغيرة");
+  assert.notEqual(second.questionKey, "tools");
+  assert.equal(second.questionKey, "knowledgeHolderName");
+  assert.equal(providerCalls, 2);
+  assert.equal(saved.story, story);
+});
+
+test("literal null and undefined field values remain missing and cannot be extracted as facts", () => {
+  const current = normalizedNaqshFields({
+    story: originalText, craftName: "null", tools: " undefined ",
+    materials: null, steps: "غير موثّق", region: "undefined", adminRegionSlug: "null",
+  });
+  assert.equal(current.craftName, "");
+  assert.equal(current.tools, "");
+  assert.equal(current.materials, "");
+  assert.equal(current.steps, "غير موثّق");
+  assert.equal(current.region, "");
+  assert.equal(current.adminRegionSlug, null);
+  const merged = mergeAssistantFields(current, output({
+    craftName: "null", tools: "undefined", materials: null, region: "undefined",
+  }).fields, regions);
+  assert.equal(merged.craftName, "");
+  assert.equal(merged.tools, "");
+  assert.equal(merged.materials, "");
+  assert.equal(selectAssistantQuestion(merged, output({}, "craftName", questionPrompts.craftName)).questionKey, "craftName");
+});
+
+test("a literal null assistant question falls back to a real missing-field question", () => {
+  const current = normalizedNaqshFields({
+    story: originalText, craftName: "نسج السلال", adminRegionSlug: "riyadh",
+    region: "الرياض",
+  });
+  assert.deepEqual(
+    selectAssistantQuestion(current, { questionKey: "tools", question: "null" }),
+    { questionKey: "tools", question: questionPrompts.tools, finished: false },
+  );
+});
+
+test("provider limit errors preserve safe status, code and an actual retry wait", () => {
+  const failure = naqshProviderFailure({
+    status: 429,
+    code: "rate_limit_exceeded",
+    type: "requests",
+    headers: new Headers({ "Retry-After": "12" }),
+    message: "must not leak",
+  });
+  assert.deepEqual(failure, {
+    status: 429,
+    code: "rate_limit_exceeded",
+    type: "requests",
+    retryAfterSeconds: 12,
+  });
+  assert.match(naqshProviderFailureMessage(failure, "المساعد"), /حدّ الطلبات لديه/);
+  assert.match(
+    naqshProviderFailureMessage({ status: 429, code: "insufficient_quota" }, "تحويل الصوت"),
+    /الحصة أو الرصيد المتاح/,
+  );
+  assert.match(
+    naqshProviderFailureMessage({ status: 400, code: "billing_hard_limit_reached" }, "المساعد"),
+    /الحصة أو الرصيد المتاح/,
+  );
+  assert.match(
+    naqshProviderFailureMessage({ status: 401, code: "invalid_api_key" }, "المساعد"),
+    /HTTP 401، رمز المزوّد: invalid_api_key/,
+  );
+  assert.ok(!JSON.stringify(failure).includes("must not leak"));
 });
 
 test("Al-Ahsa mapping is not inferred from a craft name or used to overwrite an explicit region", () => {

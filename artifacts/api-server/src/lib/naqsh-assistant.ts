@@ -237,7 +237,7 @@ export function selectAssistantQuestion(
   return {
     questionKey,
     question: questionKey
-      ? (useModelQuestion && output.question) || questionPrompts[questionKey]
+      ? (useModelQuestion && hasValue(output.question) ? output.question : questionPrompts[questionKey])
       : null,
     finished: questionKey === null,
   };
