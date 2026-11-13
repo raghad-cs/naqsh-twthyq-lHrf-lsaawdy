@@ -1,10 +1,5 @@
 import { randomBytes } from "node:crypto";
 import { Buffer } from "node:buffer";
-import { execFile } from "node:child_process";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { promisify } from "node:util";
 import { and, asc, desc, eq, inArray } from "drizzle-orm";
 import { Router, type IRouter } from "express";
 import multer from "multer";
@@ -40,12 +35,12 @@ import {
   AssistantDraftConflictError,
   runAssistantTurn,
 } from "../lib/naqsh-assistant-turn";
+import { prepareNaqshAudio } from "../lib/naqsh-audio";
 
 const router: IRouter = Router();
 const UNKNOWN = "غير موثّق";
 const MAX_AUDIO_BYTES = 25 * 1024 * 1024;
 const MAX_AUDIO_SECONDS = 120;
-const execFileAsync = promisify(execFile);
 const audioRequestsInFlight = new Set<string>();
 const assistantRequestsInFlight = new Set<string>();
 
@@ -168,38 +163,6 @@ function safeAudioErrorMetadata(error: unknown) {
         : undefined,
     providerCode,
   };
-}
-
-async function readAudioDurationSeconds(
-  buffer: Buffer,
-  format: "wav" | "mp3" | "webm" | "mp4" | "m4a" | "ogg",
-) {
-  const directory = await mkdtemp(join(tmpdir(), "naqsh-audio-"));
-  const extension = format === "mp4" ? "m4a" : format;
-  const filePath = join(directory, `upload.${extension}`);
-  try {
-    await writeFile(filePath, buffer, { mode: 0o600 });
-    const { stdout } = await execFileAsync(
-      process.env.FFPROBE_PATH || "ffprobe",
-      [
-        "-v",
-        "error",
-        "-show_entries",
-        "format=duration",
-        "-of",
-        "default=noprint_wrappers=1:nokey=1",
-        filePath,
-      ],
-      { timeout: 10_000, maxBuffer: 1024 },
-    );
-    const duration = Number(stdout.trim());
-    if (!Number.isFinite(duration) || duration < 0) {
-      throw new Error("AUDIO_DURATION_UNAVAILABLE");
-    }
-    return duration;
-  } finally {
-    await rm(directory, { recursive: true, force: true });
-  }
 }
 
 async function ownedDraft(userId: string, id: string) {
@@ -622,10 +585,10 @@ router.post("/naqsh/transcription", async (req, res): Promise<void> => {
         mimeType: file.mimetype.toLowerCase(),
         detectedFormat: format,
       };
-      stage = "duration_probe";
-      let durationSeconds: number;
+      stage = "local_audio_preparation";
+      let prepared: Awaited<ReturnType<typeof prepareNaqshAudio>>;
       try {
-        durationSeconds = await readAudioDurationSeconds(file.buffer, format);
+        prepared = await prepareNaqshAudio(file.buffer, format, MAX_AUDIO_SECONDS);
       } catch (error) {
         req.log.warn({
           stage,
@@ -635,6 +598,7 @@ router.post("/naqsh/transcription", async (req, res): Promise<void> => {
         res.status(422).json({ error: "تعذّر التحقق من مدة الملف. استخدمي تسجيلًا آخر أو تابعي بالكتابة." });
         return;
       }
+      const durationSeconds = prepared.durationSeconds;
       uploadMetadata.durationSeconds = Math.round(durationSeconds * 10) / 10;
       if (durationSeconds > MAX_AUDIO_SECONDS) {
         req.log.warn({
@@ -651,17 +615,11 @@ router.post("/naqsh/transcription", async (req, res): Promise<void> => {
         return;
       }
 
-      const { ensureCompatibleFormat, speechToText } = await import(
+      const { speechToText } = await import(
         "@workspace/integrations-openai-ai-server/audio"
       );
-      let providerAudio = file.buffer;
-      let providerFormat: "wav" | "mp3" | "webm" | "mp4" | "m4a" | "ogg" = format;
-      if (format === "webm") {
-        stage = "audio_normalization";
-        const normalized = await ensureCompatibleFormat(file.buffer);
-        providerAudio = normalized.buffer;
-        providerFormat = normalized.format;
-      }
+      const providerAudio = prepared.buffer;
+      const providerFormat = prepared.format;
 
       if (!allowNaqshTranscription(userId)) {
         res.status(429).json({
