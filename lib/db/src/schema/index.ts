@@ -18,4 +18,5 @@
 //   export type Post = typeof postsTable.$inferSelect;
 
 export * from "./naqsh-drafts";
+export * from "./naqsh-institution-interests";
 export * from "./naqsh-sessions";

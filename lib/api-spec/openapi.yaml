@@ -52,6 +52,45 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/NaqshAdminStatus"
+  /naqsh/institution-interests:
+    post:
+      operationId: createNaqshInstitutionInterest
+      tags: [naqsh]
+      summary: Submit interest in the proposed institutional service
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NaqshInstitutionInterestInput"
+      responses:
+        "201":
+          description: Interest request stored for the team
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NaqshInstitutionInterestResult"
+        "400":
+          description: Invalid organization contact details
+  /naqsh/admin/institution-interests:
+    get:
+      operationId: listNaqshInstitutionInterests
+      tags: [naqsh]
+      summary: List institutional interest requests for the team
+      security:
+        - AdminSession: []
+      responses:
+        "200":
+          description: Interest requests, available only to the authenticated team
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NaqshInstitutionInterestList"
+        "401":
+          description: Administrator session required
+        "503":
+          description: Administrator code is not configured
   /naqsh/admin/login:
     post:
       operationId: loginNaqshAdmin
@@ -539,6 +578,54 @@ components:
           type: string
           maxLength: 160
       required: [craftName, region, adminRegionSlug, locality, knowledgeHolderName, tools, materials, steps, uses, story, storytellerName]
+    NaqshInstitutionInterestInput:
+      type: object
+      additionalProperties: false
+      properties:
+        organizationName:
+          type: string
+          minLength: 2
+          maxLength: 160
+        contactEmail:
+          type: string
+          format: email
+          maxLength: 320
+        needDescription:
+          type: string
+          minLength: 10
+          maxLength: 2000
+      required: [organizationName, contactEmail, needDescription]
+    NaqshInstitutionInterestResult:
+      type: object
+      properties:
+        received:
+          type: boolean
+        reference:
+          type: string
+        message:
+          type: string
+      required: [received, reference, message]
+    NaqshInstitutionInterest:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        organizationName:
+          type: string
+        contactEmail:
+          type: string
+          format: email
+        needDescription:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+      required: [id, organizationName, contactEmail, needDescription, createdAt]
+    NaqshInstitutionInterestList:
+      type: array
+      items:
+        $ref: "#/components/schemas/NaqshInstitutionInterest"
     NaqshDraftInput:
       type: object
       additionalProperties: false

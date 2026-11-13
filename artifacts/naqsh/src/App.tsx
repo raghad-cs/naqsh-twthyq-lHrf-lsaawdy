@@ -4,16 +4,19 @@ import {
   getGetNaqshAssistantStatusQueryKey, getGetNaqshCraftQueryKey, getGetNaqshDraftQueryKey,
   getGetNaqshTranscriptionStatusQueryKey, getListNaqshCraftsQueryKey,
   getListNaqshAdminCraftsQueryKey, getListNaqshRegionsQueryKey, getListNaqshSubmissionsQueryKey,
+  getListNaqshInstitutionInterestsQueryKey,
   useCreateNaqshCraft, useCreateNaqshDraft, useGetNaqshCraft, useGetNaqshDraft,
   useGetNaqshAssistantStatus, useGetNaqshTranscriptionStatus, useListNaqshCrafts,
   useGetNaqshNextQuestion, useListNaqshAdminCrafts, useListNaqshRegions, useListNaqshSubmissions, useReviewNaqshSubmission,
+  useCreateNaqshInstitutionInterest, useListNaqshInstitutionInterests,
   useSubmitNaqshDraft, useUpdateNaqshDraft,
 } from '@workspace/api-client-react';
-import type { NaqshCraft, NaqshCraftInput, NaqshDraft, NaqshDraftFields, NaqshDraftInput, NaqshReviewInput } from '@workspace/api-client-react';
+import type { NaqshCraft, NaqshCraftInput, NaqshDraft, NaqshDraftFields, NaqshDraftInput, NaqshReviewInput, NaqshInstitutionInterestInput } from '@workspace/api-client-react';
 import {
-  ArrowLeft, ArrowRight, Check, ChevronLeft, CircleAlert, Clock3, FileText, Hand,
-  Info, LockKeyhole, MapPin, Pencil, RefreshCw, Save, Search, ShieldCheck, SlidersHorizontal,
-  Mic, Square, X, BookOpen, ExternalLink, Trash2, Upload, AudioLines,
+  ArrowLeft, ArrowRight, Building2, Check, CheckCircle2, ChevronLeft, CircleAlert, Clock3,
+  FileText, Hand, Info, LockKeyhole, Mail, MapPin, Pencil, RefreshCw, Save, Search,
+  ShieldCheck, SlidersHorizontal, Mic, Square, X, BookOpen, ExternalLink, Trash2, Upload,
+  AudioLines, ChartColumn, ListChecks, MapPinned,
 } from 'lucide-react';
 import { Link, Route, Switch, Router as WouterRouter, useLocation, useParams } from 'wouter';
 import { CRAFTS } from './data/crafts';
@@ -53,7 +56,7 @@ function SiteShell() {
   return <div className="naqsh-app" dir="rtl">
     <header className="site-header">
       <Link href="/" className="brand" aria-label="نَقش، الصفحة الرئيسية" data-testid="link-home-brand"><span className="brand-mark"><Hand aria-hidden="true" size={22} /></span><span><span className="brand-name">نَقش</span><span className="brand-subtitle">حكايات الحرفة السعودية</span></span></Link>
-      <nav className="main-nav" aria-label="التنقل الرئيسي"><Link href="/" className={`nav-link${location === '/' ? ' active' : ''}`} data-testid="link-nav-home">الرئيسية</Link><Link href="/explore" className={`nav-link${isExplore ? ' active' : ''}`} data-testid="link-nav-explore">استكشاف الحرف</Link></nav>
+      <nav className="main-nav" aria-label="التنقل الرئيسي"><Link href="/" className={`nav-link${location === '/' ? ' active' : ''}`} data-testid="link-nav-home">الرئيسية</Link><Link href="/explore" className={`nav-link${isExplore ? ' active' : ''}`} data-testid="link-nav-explore">استكشاف الحرف</Link><Link href="/institutions" className={`nav-link${location.startsWith('/institutions') ? ' active' : ''}`} data-testid="link-nav-institutions">للجهات</Link></nav>
       <div className="header-actions"><Link href="/document" className="header-action" data-testid="link-start-documentation"><FileText aria-hidden="true" /> وثّق حرفة</Link></div>
     </header>
     <main><Switch>
@@ -63,6 +66,7 @@ function SiteShell() {
       <Route path="/document" component={NewDraftPage} />
       <Route path="/draft/:id" component={DraftPage} />
       <Route path="/team-review" component={ReviewPage} />
+      <Route path="/institutions" component={InstitutionsPage} />
       <Route component={NotFoundPage} />
     </Switch></main>
     <footer className="app-footer"><p>نَقش يحفظ ما يرويه الناس، كما يروونه.<br />المعرفة المرجعية وروايات المشاركين مساران منفصلان.</p><details className="footer-sources"><summary>المصادر والتراخيص</summary><p>حدود الخريطة: geoBoundaries (gbOpen ADM1)، بيانات OpenStreetMap / Wambacher (2017)، بترخيص ODbL 1.0. <a href="https://www.geoboundaries.org/" target="_blank" rel="noreferrer">geoBoundaries <ExternalLink aria-hidden="true" /></a></p></details></footer>
@@ -90,6 +94,107 @@ function HomePage() {
     </section>
     <section className="section"><div className="promise-band"><span className="promise-icon"><LockKeyhole aria-hidden="true" /></span><div><h3>احكِ لنا عن حرفتك</h3><p>شارك قصتك بصوتك أو بالكتابة، وسنساعدك على توثيق تفاصيلها خطوة بخطوة.</p></div><Link href="/document" className="button-secondary" data-testid="link-home-preserve">ابدأ التوثيق <ArrowLeft aria-hidden="true" /></Link></div></section>
      <section className="section journey-section"><div className="section-heading"><div><span className="eyebrow">رحلة التوثيق</span><h2>من حكايتك إلى توثيق محفوظ</h2></div></div><div className="journey-rail"><article><span>١</span><div><h3>شارك قصتك</h3><p>تحدّث عن الحرفة أو اكتب ما تعرفه عنها.</p></div></article><article><span>٢</span><div><h3>استكمل التفاصيل</h3><p>أجب عن أسئلة قصيرة حول الحرفة وأدواتها وطريقة ممارستها.</p></div></article><article><span>٣</span><div><h3>راجع توثيقك</h3><p>راجع المعلومات وعدّلها قبل إرسالها للمراجعة.</p></div></article></div></section>
+    <section className="section institution-home-callout"><div><span className="eyebrow">نَقش للجهات</span><h2>بيانات منظّمة تدعم حفظ تراثنا</h2><p>تصوّر مقترح لخدمة الجهات الثقافية والسياحية. التوثيق والاستكشاف مجانيان للأفراد.</p></div><Link href="/institutions" className="button-secondary" data-testid="link-home-institutions">تعرّف على النموذج المقترح <ArrowLeft aria-hidden="true" /></Link></section>
+  </div>;
+}
+
+function InstitutionsPage() {
+  const [formOpen, setFormOpen] = useState(false);
+  const [organizationName, setOrganizationName] = useState('');
+  const [contactEmail, setContactEmail] = useState('');
+  const [needDescription, setNeedDescription] = useState('');
+  const [submittedReference, setSubmittedReference] = useState('');
+  const [formError, setFormError] = useState('');
+  const createInterest = useCreateNaqshInstitutionInterest();
+
+  const submitInterest = (event: { preventDefault: () => void }) => {
+    event.preventDefault();
+    const data: NaqshInstitutionInterestInput = {
+      organizationName: organizationName.trim(),
+      contactEmail: contactEmail.trim(),
+      needDescription: needDescription.trim(),
+    };
+    if (data.organizationName.length < 2 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.contactEmail) || data.needDescription.length < 10) {
+      setFormError('أدخل اسم الجهة وبريدًا صحيحًا ووصفًا للاحتياج من ١٠ أحرف على الأقل.');
+      return;
+    }
+    setFormError('');
+    createInterest.mutate({ data }, {
+      onSuccess: (result) => {
+        setSubmittedReference(result.reference);
+        setOrganizationName('');
+        setContactEmail('');
+        setNeedDescription('');
+      },
+      onError: () => setFormError('تعذر حفظ الطلب الآن. تحقق من الاتصال وحاول مجددًا.'),
+    });
+  };
+
+  return <div className="page-frame appear">
+    <section className="institution-hero">
+      <div className="institution-hero-copy">
+        <span className="eyebrow">نَقش للجهات · نموذج مقترح</span>
+        <h1 className="page-title">بيانات منظّمة تدعم حفظ تراثنا</h1>
+        <p className="page-lead">نطوّر خدمة تساعد الجهات الثقافية والسياحية على استكشاف الحرف الموثّقة وتوزيعها الجغرافي، والاستفادة من تقارير منظّمة في مشاريع حفظ التراث ونشره.</p>
+        <p className="institution-availability"><Info aria-hidden="true" /> الخدمة المقترحة ليست متاحة للاستخدام حاليًا. التوثيق والاستكشاف مجانيان للأفراد.</p>
+      </div>
+      <div className="institution-benefits document-panel">
+        <h2>ما الذي قد تدعمه الخدمة؟</h2>
+        <ul>
+          <li><ChartColumn aria-hidden="true" /> إحصاءات الحرف والروايات الموثّقة.</li>
+          <li><MapPinned aria-hidden="true" /> التوزيع الجغرافي حسب المناطق.</li>
+          <li><ListChecks aria-hidden="true" /> تحديد المعلومات التي تحتاج استكمالًا.</li>
+          <li><FileText aria-hidden="true" /> تقارير قابلة للتصدير.</li>
+        </ul>
+      </div>
+    </section>
+
+    <section className="institution-report-preview document-panel" aria-labelledby="institution-report-title">
+      <div className="institution-report-heading">
+        <div><span className="eyebrow">تصوّر بصري</span><h2 id="institution-report-title">معاينة لشكل التقرير المقترح</h2></div>
+        <span className="report-concept-label">تصوّر بلا بيانات فعلية</span>
+      </div>
+      <div className="report-preview-grid">
+        <div className="report-region-chart">
+          <h3>التوزيع الجغرافي حسب المناطق</h3>
+          <p>عرض مقترح يربط الحرف بالمناطق المسجّلة في الدليل.</p>
+          <div className="region-network" role="img" aria-label="تمثيل تصوري لعلاقات الحرف بالمناطق دون أرقام">
+            <span className="network-line network-line-one" /><span className="network-line network-line-two" /><span className="network-line network-line-three" /><span className="network-line network-line-four" /><span className="network-line network-line-five" />
+            <span className="network-center">الحرف الموثّقة</span>
+            <span className="network-region network-riyadh">الرياض</span><span className="network-region network-makkah">مكة</span><span className="network-region network-madinah">المدينة</span><span className="network-region network-asir">عسير</span><span className="network-region network-eastern">الشرقية</span>
+          </div>
+          <small>العناصر توضيحية؛ لا تمثّل قيَمًا أو أعدادًا.</small>
+        </div>
+        <div className="report-sections">
+          <h3>أقسام التقرير المقترح</h3>
+          <article><span><Building2 aria-hidden="true" /></span><div><strong>نظرة عامة</strong><small>ملخص محتوى الدليل</small></div></article>
+          <article><span><MapPin aria-hidden="true" /></span><div><strong>التوزيع حسب المنطقة</strong><small>ارتباطات جغرافية للحرف</small></div></article>
+          <article><span><ListChecks aria-hidden="true" /></span><div><strong>استكمال التوثيق</strong><small>المعلومات التي تنتظر إضافة</small></div></article>
+          <article><span><BookOpen aria-hidden="true" /></span><div><strong>المراجع والروايات</strong><small>فصل مصادر المعرفة عن المشاركات</small></div></article>
+        </div>
+      </div>
+    </section>
+
+    <section className="institution-offer">
+      <div className="institution-offer-copy"><span className="eyebrow">تسعير مبدئي مقترح</span><h2>الباقة المؤسسية</h2><p>لجهة ثقافية أو سياحية ترغب في الاستفادة من نموذج الخدمة عند توفره.</p><p className="individual-free-note"><CheckCircle2 aria-hidden="true" /> التوثيق والاستكشاف مجانيان للأفراد.</p></div>
+      <div className="institution-price-card document-panel"><span className="proposed-price">سعر مبدئي مقترح</span><strong>٥٬٠٠٠ <small>ريال سنويًا لكل جهة</small></strong><button type="button" className="button-primary" onClick={() => { setFormOpen(true); setSubmittedReference(''); setFormError(''); }} data-testid="button-institution-interest">أبدِ اهتمامك بالخدمة <ArrowLeft aria-hidden="true" /></button><p>إبداء الاهتمام لا ينشئ اشتراكًا ولا يتطلب دفعًا.</p></div>
+    </section>
+
+    {formOpen && <div className="institution-dialog-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget && !createInterest.isPending) setFormOpen(false); }}>
+      <section className="institution-dialog document-panel" role="dialog" aria-modal="true" aria-labelledby="institution-form-title" data-testid="dialog-institution-interest">
+        <button type="button" className="button-quiet institution-dialog-close" onClick={() => setFormOpen(false)} aria-label="إغلاق نموذج الاهتمام" disabled={createInterest.isPending}><X aria-hidden="true" /></button>
+        {submittedReference ? <div className="institution-success" role="status" data-testid="status-institution-interest-success"><CheckCircle2 aria-hidden="true" /><h2 id="institution-form-title">تم حفظ طلب الاهتمام</h2><p>رقم الطلب: <strong>{submittedReference}</strong></p><p>هذا الطلب لا يفعّل الخدمة ولا ينشئ اشتراكًا أو دفعًا.</p><button type="button" className="button-primary" onClick={() => setFormOpen(false)}>إغلاق</button></div> : <>
+          <span className="eyebrow">نَقش للجهات</span><h2 id="institution-form-title">أبدِ اهتمامك بالخدمة</h2><p className="input-hint">أرسل بيانات الجهة ووصفًا مختصرًا للاحتياج. لا يوجد دفع أو تفعيل اشتراك.</p>
+          <form className="institution-interest-form" onSubmit={submitInterest}>
+            <label className="field-label" htmlFor="institution-name">اسم الجهة<input className="text-input" id="institution-name" value={organizationName} maxLength={160} onChange={(event) => setOrganizationName(event.target.value)} required data-testid="input-institution-name" /></label>
+            <label className="field-label" htmlFor="institution-email">البريد الإلكتروني<input className="text-input" id="institution-email" type="email" autoComplete="email" value={contactEmail} maxLength={320} onChange={(event) => setContactEmail(event.target.value)} required data-testid="input-institution-email" /></label>
+            <label className="field-label" htmlFor="institution-need">وصف الاحتياج<textarea className="text-area" id="institution-need" value={needDescription} maxLength={2000} onChange={(event) => setNeedDescription(event.target.value)} minLength={10} required data-testid="input-institution-need" /></label>
+            {formError && <div className="error-state" role="alert" data-testid="status-institution-interest-error">{formError}</div>}
+            <button type="submit" className="button-primary" disabled={createInterest.isPending} data-testid="button-submit-institution-interest">{createInterest.isPending ? 'جارٍ حفظ الطلب…' : 'إرسال طلب الاهتمام'} <Mail aria-hidden="true" /></button>
+          </form>
+        </>}
+      </section>
+    </div>}
   </div>;
 }
 
@@ -686,6 +791,7 @@ function ReviewPage() {
   const [adminGateBusy, setAdminGateBusy] = useState(false);
   const regions = useListNaqshRegions({ query: { queryKey: getListNaqshRegionsQueryKey() } });
   const catalog = useListNaqshAdminCrafts({ query: { queryKey: getListNaqshAdminCraftsQueryKey(), enabled: Boolean(adminStatus?.authenticated) } });
+  const institutionInterests = useListNaqshInstitutionInterests({ query: { queryKey: getListNaqshInstitutionInterestsQueryKey(), enabled: Boolean(adminStatus?.authenticated) } });
   const params = { status: 'pending' as const };
   const query = useListNaqshSubmissions(params, { query: { queryKey: getListNaqshSubmissionsQueryKey(params), enabled: Boolean(adminStatus?.authenticated) } });
   const review = useReviewNaqshSubmission();
@@ -743,6 +849,7 @@ function ReviewPage() {
       setAdminStatus({ configured: true, authenticated: true });
       await cache.invalidateQueries({ queryKey: getListNaqshSubmissionsQueryKey(params) });
       await cache.invalidateQueries({ queryKey: getListNaqshAdminCraftsQueryKey() });
+      await cache.invalidateQueries({ queryKey: getListNaqshInstitutionInterestsQueryKey() });
     } catch (cause) {
       setAdminGateError(cause instanceof Error ? cause.message : 'تعذر الاتصال بالخادم.');
     } finally {
@@ -762,6 +869,7 @@ function ReviewPage() {
       setAdminCode('');
       await cache.invalidateQueries({ queryKey: getListNaqshSubmissionsQueryKey(params) });
       await cache.invalidateQueries({ queryKey: getListNaqshAdminCraftsQueryKey() });
+      await cache.invalidateQueries({ queryKey: getListNaqshInstitutionInterestsQueryKey() });
     } catch {
       setAdminGateError('تعذر إنهاء جلسة الإدارة. أعد تحميل الصفحة.');
     } finally {
@@ -832,6 +940,7 @@ function ReviewPage() {
       <label className="field-label">مراحل العمل (كل مرحلة في سطر)<textarea className="text-area" value={newCraftForm.steps} onChange={(event) => setCraftText('steps', event.target.value)} data-testid="input-new-craft-steps" /></label>
       <label className="field-label">ملاحظة اختلاف الطرق<textarea className="text-area" value={newCraftForm.methodNote} onChange={(event) => setCraftText('methodNote', event.target.value)} data-testid="input-new-craft-note" /></label>
     </div><fieldset className="region-checkbox-list"><legend>المناطق المعروفة للحرفة</legend>{(regions.data || []).map((region) => <label className="consent-row" key={region.slug}><input type="checkbox" checked={newCraftRegions.includes(region.slug)} onChange={(event) => setNewCraftRegions((current) => event.target.checked ? [...current, region.slug] : current.filter((slug) => slug !== region.slug))} /><span>{region.name}</span></label>)}</fieldset>{createError && <div className="error-state" role="alert" data-testid="status-create-craft-error">{createError}</div>}{createNotice && <div className="saving-state" role="status" data-testid="status-create-craft-success">{createNotice}</div>}<button type="button" className="button-primary" disabled={createCraft.isPending} onClick={createCraftRecord} data-testid="button-create-craft">{createCraft.isPending ? 'جارٍ الحفظ…' : 'حفظ الحرفة الخاصة'}</button></details>
+    <details className="institution-admin-panel document-panel" data-testid="panel-institution-interests"><summary>طلبات اهتمام الجهات{institutionInterests.data?.length ? ` · ${institutionInterests.data.length}` : ''}</summary><p className="input-hint">تظهر بيانات الاتصال في هذه اللوحة المحمية لفريق نَقش فقط.</p>{institutionInterests.isLoading ? <LoadingState label="جارٍ تحميل طلبات الجهات…" /> : institutionInterests.isError ? <QueryError message="تعذر تحميل طلبات اهتمام الجهات." retry={() => { void institutionInterests.refetch(); }} /> : institutionInterests.data?.length ? <div className="institution-admin-list">{institutionInterests.data.map((interest) => <article className="institution-admin-card" key={interest.id} data-testid={`institution-interest-${interest.id}`}><header><strong>{interest.organizationName}</strong><time dateTime={interest.createdAt}>{formatDate(interest.createdAt)}</time></header><a href={`mailto:${encodeURIComponent(interest.contactEmail)}`}><Mail aria-hidden="true" />{interest.contactEmail}</a><p>{interest.needDescription}</p></article>)}</div> : <div className="empty-state institution-admin-empty" data-testid="status-institution-interests-empty"><h3>لا توجد طلبات اهتمام بعد</h3><p>ستظهر الطلبات الجديدة هنا عند حفظها.</p></div>}</details>
     {query.isLoading ? <LoadingState label="جارٍ تحميل البطاقات المرسلة…" /> : query.isError ? <QueryError message="تعذر تحميل قائمة المراجعة." retry={() => { void query.refetch(); }} /> : !query.data?.length ? <div className="empty-state document-panel" data-testid="status-review-empty"><span className="empty-icon"><Check aria-hidden="true" /></span><h2>لا توجد بطاقات بانتظار المراجعة</h2><p>ستظهر هنا البطاقات التي أرسلها أصحابها.</p></div> : <div className="review-queue">{query.data.map((item) => <article className="review-queue-card" key={item.id} data-testid={`review-submission-${item.id}`}><header><div><strong>{item.fields.craftName || 'رواية حرفة'}</strong><p>{formatDate(item.submittedAt || item.updatedAt)}</p></div><StatusBadge status={item.status} /></header><p className="review-original">{item.originalText}</p><button type="button" className="button-secondary" onClick={() => { setSelected(item); setNote(''); setReviewCraftSlug(item.craftSlug || catalog.data?.find((craft) => craft.name === item.fields.craftName)?.slug || ''); setReviewRegionSlug(item.fields.adminRegionSlug || regions.data?.find((region) => region.name === item.fields.region)?.slug || ''); setReviewLocality(item.fields.locality || ''); setError(''); }} data-testid={`button-open-review-${item.id}`}>فتح للمراجعة <ArrowLeft aria-hidden="true" /></button></article>)}</div>}
     {selected && <div className="review-modal-backdrop" role="presentation"><section className="review-modal document-panel" role="dialog" aria-modal="true" aria-labelledby="review-modal-title" data-testid="dialog-review"><button type="button" className="button-quiet modal-close" onClick={() => setSelected(null)} aria-label="إغلاق" data-testid="button-close-review"><X aria-hidden="true" /></button><span className="eyebrow">بطاقة {selected.referenceCode || selected.id}</span><h2 id="review-modal-title">مراجعة المشاركة</h2><p className="input-hint">النص الأصلي للقراءة فقط. حرّر حقول البطاقة صراحةً قبل الاعتماد؛ المراجعة ليست إثباتًا تاريخيًا مستقلًا.</p><div className="review-original">{selected.originalText || 'لم يكتب المشارك نصًا أصليًا.'}</div><div className="review-fields-editor">{QUESTIONS.map(({ key, title, multiline }) => <label className="field-label" key={key} htmlFor={`review-field-${key}`}>{title}{key === 'adminRegionSlug' ? <select id={`review-field-${key}`} className="select-input" value={reviewRegionSlug} onChange={(event) => setReviewRegionSlug(event.target.value)} data-testid="select-review-region"><option value="">غير موثّق</option>{(regions.data || []).map((region) => <option value={region.slug} key={region.slug}>{region.name}</option>)}</select> : multiline ? <textarea id={`review-field-${key}`} className="text-area" maxLength={key === 'story' ? 8000 : key === 'steps' ? 4000 : 2000} value={reviewFields[key] ?? ''} onChange={(event) => setReviewFields((current) => ({ ...current, [key]: event.target.value }))} data-testid={`input-review-field-${key}`} /> : <input id={`review-field-${key}`} className="text-input" maxLength={key === 'locality' ? 120 : 160} value={key === 'region' ? reviewFields.region : reviewFields[key] ?? ''} onChange={(event) => setReviewFields((current) => ({ ...current, [key]: event.target.value }))} data-testid={`input-review-field-${key}`} />}</label>)}</div><div className="review-canonical-fields"><label className="field-label" htmlFor="review-craft">ربط بالحرفة المرجعية</label><select id="review-craft" className="select-input" value={reviewCraftSlug} onChange={(event) => setReviewCraftSlug(event.target.value)} data-testid="select-review-craft"><option value="">اختر الحرفة</option>{(catalog.data || []).map((craft) => <option value={craft.slug} key={craft.slug}>{craft.name}{!craft.isUnderDocumentation ? '' : ' — قيد التوثيق'}</option>)}</select><label className="field-label" htmlFor="review-locality">المدينة أو القرية المرتبطة بالرواية</label><input id="review-locality" className="text-input" value={reviewLocality} onChange={(event) => setReviewLocality(event.target.value)} maxLength={120} data-testid="input-review-locality" /></div><label className="field-label" htmlFor="review-note">ملاحظة للمشارك عند الإعادة أو الرفض</label><textarea id="review-note" className="text-area" value={note} onChange={(event) => setNote(event.target.value)} maxLength={2000} data-testid="input-review-note" />{regions.isError && <p className="input-hint">تعذر تحميل قائمة المناطق المرجعية.</p>}{catalog.isError && <p className="input-hint">تعذر تحميل دليل الحرف المرجعي.</p>}{error && <div className="error-state" role="alert" data-testid="status-review-error">{error}</div>}<div className="review-actions"><button type="button" className="button-secondary" disabled={review.isPending} onClick={() => reviewItem('request_changes')} data-testid="button-request-changes">إعادة للتعديل</button><button type="button" className="button-danger" disabled={review.isPending} onClick={() => reviewItem('reject')} data-testid="button-reject-submission">رفض</button><button type="button" className="button-primary" disabled={review.isPending} onClick={() => reviewItem('approve')} data-testid="button-approve-submission">{review.isPending ? 'جارٍ الحفظ…' : 'اعتماد المشاركة'} <Check aria-hidden="true" /></button></div><p className="input-hint">تظهر الرواية للعامة بعد الاعتماد فقط، مع موافقتَي صاحبها.</p></section></div>}
   </div>;

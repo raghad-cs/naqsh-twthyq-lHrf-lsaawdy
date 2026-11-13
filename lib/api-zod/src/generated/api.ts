@@ -37,6 +37,45 @@ export const GetNaqshAdminStatusResponse = zod.object({
 
 
 /**
+ * @summary Submit interest in the proposed institutional service
+ */
+export const createNaqshInstitutionInterestBodyOrganizationNameMin = 2;
+export const createNaqshInstitutionInterestBodyOrganizationNameMax = 160;
+
+export const createNaqshInstitutionInterestBodyContactEmailMax = 320;
+
+export const createNaqshInstitutionInterestBodyNeedDescriptionMin = 10;
+export const createNaqshInstitutionInterestBodyNeedDescriptionMax = 2000;
+
+
+
+export const CreateNaqshInstitutionInterestBody = zod.object({
+  "organizationName": zod.string().min(createNaqshInstitutionInterestBodyOrganizationNameMin).max(createNaqshInstitutionInterestBodyOrganizationNameMax),
+  "contactEmail": zod.string().email().max(createNaqshInstitutionInterestBodyContactEmailMax),
+  "needDescription": zod.string().min(createNaqshInstitutionInterestBodyNeedDescriptionMin).max(createNaqshInstitutionInterestBodyNeedDescriptionMax)
+})
+
+export const CreateNaqshInstitutionInterestResponse = zod.object({
+  "received": zod.boolean(),
+  "reference": zod.string(),
+  "message": zod.string()
+})
+
+
+/**
+ * @summary List institutional interest requests for the team
+ */
+export const ListNaqshInstitutionInterestsResponseItem = zod.object({
+  "id": zod.string().uuid(),
+  "organizationName": zod.string(),
+  "contactEmail": zod.string().email(),
+  "needDescription": zod.string(),
+  "createdAt": zod.coerce.date()
+})
+export const ListNaqshInstitutionInterestsResponse = zod.array(ListNaqshInstitutionInterestsResponseItem)
+
+
+/**
  * @summary Start an administrator session using the team code
  */
 export const loginNaqshAdminBodyCodeMax = 512;

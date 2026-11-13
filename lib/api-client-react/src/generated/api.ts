@@ -39,6 +39,9 @@ import type {
   NaqshDraft,
   NaqshDraftInput,
   NaqshDraftList,
+  NaqshInstitutionInterestInput,
+  NaqshInstitutionInterestList,
+  NaqshInstitutionInterestResult,
   NaqshRegionList,
   NaqshReviewInput,
   NaqshServiceStatus,
@@ -367,6 +370,195 @@ export function useGetNaqshAdminStatus<TData = Awaited<ReturnType<typeof getNaqs
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getGetNaqshAdminStatusQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getCreateNaqshInstitutionInterestUrl = () => {
+
+
+
+
+  return `/api/naqsh/institution-interests`
+}
+
+/**
+ * @summary Submit interest in the proposed institutional service
+ */
+export const createNaqshInstitutionInterest = async (naqshInstitutionInterestInput: NaqshInstitutionInterestInput, options?: Parameters<typeof customFetch>[1]): Promise<NaqshInstitutionInterestResult> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<NaqshInstitutionInterestResult>(getCreateNaqshInstitutionInterestUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(naqshInstitutionInterestInput)
+  }
+);}
+
+
+
+
+
+export const getCreateNaqshInstitutionInterestMutationKey = () => ['createNaqshInstitutionInterest'] as const;
+
+export const getCreateNaqshInstitutionInterestMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createNaqshInstitutionInterest>>, TError,CreateNaqshInstitutionInterestMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createNaqshInstitutionInterest>>, TError,CreateNaqshInstitutionInterestMutationVariables, TContext> => {
+
+const mutationKey = getCreateNaqshInstitutionInterestMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createNaqshInstitutionInterest>>, CreateNaqshInstitutionInterestMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  createNaqshInstitutionInterest(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateNaqshInstitutionInterestMutationResult = NonNullable<Awaited<ReturnType<typeof createNaqshInstitutionInterest>>>
+    export type CreateNaqshInstitutionInterestMutationBody = BodyType<NaqshInstitutionInterestInput>
+    export type CreateNaqshInstitutionInterestMutationError = ErrorType<void>
+    export type CreateNaqshInstitutionInterestMutationVariables = {data: BodyType<NaqshInstitutionInterestInput>}
+
+    /**
+ * @summary Submit interest in the proposed institutional service
+ */
+export const useCreateNaqshInstitutionInterest = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createNaqshInstitutionInterest>>, TError,CreateNaqshInstitutionInterestMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof createNaqshInstitutionInterest>>,
+        TError,
+        CreateNaqshInstitutionInterestMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateNaqshInstitutionInterestMutationOptions(options), queryClient);
+    }
+
+export const getListNaqshInstitutionInterestsUrl = () => {
+
+
+
+
+  return `/api/naqsh/admin/institution-interests`
+}
+
+/**
+ * @summary List institutional interest requests for the team
+ */
+export const listNaqshInstitutionInterests = async ( options?: Parameters<typeof customFetch>[1]): Promise<NaqshInstitutionInterestList> => {
+
+  return customFetch<NaqshInstitutionInterestList>(getListNaqshInstitutionInterestsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListNaqshInstitutionInterestsQueryKey = () => {
+    return [
+    `/api/naqsh/admin/institution-interests`
+    ] as const;
+    }
+
+
+export const getListNaqshInstitutionInterestsQueryOptions = <TData = Awaited<ReturnType<typeof listNaqshInstitutionInterests>>, TError = ErrorType<void>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listNaqshInstitutionInterests>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListNaqshInstitutionInterestsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listNaqshInstitutionInterests>>> = ({ signal }) => listNaqshInstitutionInterests({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listNaqshInstitutionInterests>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListNaqshInstitutionInterestsQueryResult = NonNullable<Awaited<ReturnType<typeof listNaqshInstitutionInterests>>>
+export type ListNaqshInstitutionInterestsQueryError = ErrorType<void>
+
+
+export function useListNaqshInstitutionInterests<TData = Awaited<ReturnType<typeof listNaqshInstitutionInterests>>, TError = ErrorType<void>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listNaqshInstitutionInterests>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listNaqshInstitutionInterests>>,
+          TError,
+          Awaited<ReturnType<typeof listNaqshInstitutionInterests>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListNaqshInstitutionInterests<TData = Awaited<ReturnType<typeof listNaqshInstitutionInterests>>, TError = ErrorType<void>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listNaqshInstitutionInterests>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listNaqshInstitutionInterests>>,
+          TError,
+          Awaited<ReturnType<typeof listNaqshInstitutionInterests>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListNaqshInstitutionInterests<TData = Awaited<ReturnType<typeof listNaqshInstitutionInterests>>, TError = ErrorType<void>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listNaqshInstitutionInterests>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary List institutional interest requests for the team
+ */
+
+export function useListNaqshInstitutionInterests<TData = Awaited<ReturnType<typeof listNaqshInstitutionInterests>>, TError = ErrorType<void>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listNaqshInstitutionInterests>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListNaqshInstitutionInterestsQueryOptions(options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 

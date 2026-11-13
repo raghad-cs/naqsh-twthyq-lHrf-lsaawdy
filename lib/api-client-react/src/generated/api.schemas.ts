@@ -54,6 +54,37 @@ export interface NaqshDraftFields {
   storytellerName: string;
 }
 
+export interface NaqshInstitutionInterestInput {
+  /**
+     * @minLength 2
+     * @maxLength 160
+     */
+  organizationName: string;
+  /** @maxLength 320 */
+  contactEmail: string;
+  /**
+     * @minLength 10
+     * @maxLength 2000
+     */
+  needDescription: string;
+}
+
+export interface NaqshInstitutionInterestResult {
+  received: boolean;
+  reference: string;
+  message: string;
+}
+
+export interface NaqshInstitutionInterest {
+  id: string;
+  organizationName: string;
+  contactEmail: string;
+  needDescription: string;
+  createdAt: string;
+}
+
+export type NaqshInstitutionInterestList = NaqshInstitutionInterest[];
+
 export interface NaqshDraftInput {
   /** @maxLength 12000 */
   originalText: string;
