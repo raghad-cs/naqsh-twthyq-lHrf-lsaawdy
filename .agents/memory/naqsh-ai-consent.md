@@ -15,6 +15,12 @@ Once the user has approved service activation, keep both assistant and transcrip
 
 **How to apply:** Bound tests with request interception and explicit call counts, retain per-send consent and server request limits, and stop external calls on billing problems without changing billing or automatic reload.
 
+The approved activation includes the published production app, not only the workspace preview. A ready preview is not evidence that production is enabled.
+
+**Why:** The user explicitly requested production activation after the published app showed services disabled despite successful preview use.
+
+**How to apply:** Check production-specific settings and secret presence, then verify the published status endpoints without processing audio. Distinguish saved settings awaiting republishing from readiness of the currently serving revision.
+
 An HTTP success or valid model response alone does not establish successful extraction. Verify expected field values, their persistence and restoration, skipped known questions, and the unchanged original text.
 
 **Why:** The user explicitly rejected calling extraction fixed merely because the service returned a response.
