@@ -99,7 +99,7 @@ async function toPublicCraft(
     tools: craft.tools,
     uses: craft.uses,
     steps: craft.steps,
-    methodNote: craft.methodNote,
+    methodNote: "",
     isUnderDocumentation: craft.isUnderDocumentation,
     regions: regions.map((region) => ({
       ...region,

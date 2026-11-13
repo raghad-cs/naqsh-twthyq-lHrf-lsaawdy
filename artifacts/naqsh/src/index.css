@@ -448,6 +448,7 @@ button, a { -webkit-tap-highlight-color: transparent; }
 .craft-card:hover .craft-card-media img { transform: scale(1.035); }
 .craft-card[data-testid="card-craft-sadu"] .craft-card-media img { object-position: center 48%; }
 .craft-card[data-testid="card-craft-khous"] .craft-card-media img { object-position: center 48%; }
+.craft-card[data-testid="card-craft-asir-wood-tar"] .craft-card-media { height: auto; aspect-ratio: 3500 / 1967; }
 .craft-card-copy { padding: 20px 24px 0; }
 .craft-card h3 { font-size: 30px; margin: 0 0 7px; }
 .craft-card-region { display:inline-flex; align-items:center; gap:6px; margin:1px 0 9px; padding:5px 10px; border:1px solid #e0d2bd; border-radius:999px; background:#eee5d6; color:#72543b; font-size:13px; font-weight:600; line-height:1.4; }
@@ -722,7 +723,6 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 .craft-image-placeholder { width:100%; height:100%; min-height:180px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:12px; padding:24px; color:#755d45; background:repeating-linear-gradient(135deg,#eee3d2 0,#eee3d2 9px,#f4ecdf 9px,#f4ecdf 18px); text-align:center; line-height:1.8; }
 .craft-image-placeholder svg { width:38px; height:38px; color:#8c6b4b; }
 .detail-image-frame .craft-image-placeholder { aspect-ratio:1.48; }
-.documentation-badge { display:inline-flex; align-items:center; margin-inline-start:12px; padding:7px 12px; border-radius:999px; background:#f1e2c7; border:1px solid #dfc492; color:#795427; font-size:13px; font-weight:700; vertical-align:middle; }
 .saudi-map-wrap { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:14px; margin:14px 0 20px; padding:10px 16px; border-radius:18px; background:#f8f2e8; border:1px solid #ddcdb8; }
 .saudi-map { width:min(100%,640px); max-height:510px; display:block; margin:auto; overflow:visible; }
 .saudi-region-shape { cursor:pointer; outline:none; }

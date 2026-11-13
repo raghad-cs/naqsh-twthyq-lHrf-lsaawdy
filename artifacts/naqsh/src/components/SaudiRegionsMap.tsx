@@ -16,6 +16,7 @@ const REGION_SLUG_BY_SHAPE: Record<string, string> = {
   "Al-Qassim Region": "qassim",
   "Eastern Region": "eastern",
   "Asir Region": "asir",
+  "'Asir Region": "asir",
   "Tabuk Region": "tabuk",
   "Hayel Region": "hail",
   "Northern Borders Region": "northern-borders",

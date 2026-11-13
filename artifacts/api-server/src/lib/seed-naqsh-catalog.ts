@@ -74,8 +74,6 @@ export async function seedNaqshCatalog() {
           craft.slug === "jouf-stone-carving"
             ? {
                 name: craft.name,
-                cardDescription: craft.cardDescription,
-                summary: craft.summary,
                 materials: [...craft.materials],
                 tools: [...craft.tools],
                 uses: [...craft.uses],
@@ -83,6 +81,8 @@ export async function seedNaqshCatalog() {
                 isUnderDocumentation: craft.isUnderDocumentation,
               }
             : {}),
+          cardDescription: craft.cardDescription,
+          summary: craft.summary,
           image: craft.image,
           imageAlt: craft.imageAlt,
           methodNote: craft.methodNote,
