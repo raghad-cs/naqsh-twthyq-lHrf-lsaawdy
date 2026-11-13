@@ -26,4 +26,4 @@ channel = "stable-25_05"
 
 [userenv.development]
 NAQSH_ASSISTANT_ENABLED = "false"
-NAQSH_TRANSCRIPTION_ENABLED = "false"
+NAQSH_TRANSCRIPTION_ENABLED = "true"
