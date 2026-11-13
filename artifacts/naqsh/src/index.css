@@ -760,38 +760,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 .institution-benefits ul { list-style:none; display:grid; gap:13px; margin:0; padding:0; }
 .institution-benefits li { display:flex; align-items:center; gap:11px; color:#5e4b3b; line-height:1.7; }
 .institution-benefits li svg { flex:0 0 20px; color:#8b6042; }
-.institution-report-preview { margin:4px 0 45px; padding:clamp(20px,4vw,34px); }
-.institution-report-heading { display:flex; align-items:center; justify-content:space-between; gap:20px; margin-bottom:22px; }
-.institution-report-heading h2 { margin:7px 0 0; font-size:clamp(19px,2.5vw,25px); }
-.report-concept-label,.proposed-price { display:inline-flex; align-items:center; border:1px solid #d7c7b0; border-radius:999px; padding:7px 12px; background:#efe5d6; color:#74573e; font-size:12px; font-weight:700; }
-.report-preview-grid { display:grid; grid-template-columns:1.05fr .95fr; gap:20px; }
-.report-region-chart,.report-sections { min-width:0; border:1px solid #e0d2c0; border-radius:17px; background:#f3ecdf; padding:20px; }
-.report-region-chart h3,.report-sections h3 { margin:0; font-size:17px; }
-.report-region-chart > p { color:#786b5e; font-size:13px; line-height:1.75; margin:5px 0 10px; }
-.report-region-chart > small { display:block; margin-top:7px; color:#827466; font-size:11px; }
-.region-network { position:relative; min-height:230px; overflow:hidden; border:1px solid #ded0bd; border-radius:14px; background:radial-gradient(circle at center,#eee4d3,#f8f3e9 72%); }
-.network-center,.network-region { position:absolute; z-index:2; display:grid; place-items:center; text-align:center; border-radius:999px; }
-.network-center { top:50%; left:50%; width:112px; height:68px; transform:translate(-50%,-50%); padding:8px; background:#704b35; color:#fff8e9; font-size:13px; font-weight:700; box-shadow:0 6px 16px #54392322; }
-.network-region { width:72px; min-height:38px; padding:7px 9px; background:#fbf7ee; color:#604a36; border:1px solid #cdb99e; font-size:12px; font-weight:700; }
-.network-riyadh { top:14%; left:46%; }
-.network-makkah { top:41%; left:9%; }
-.network-madinah { top:13%; left:14%; }
-.network-asir { bottom:12%; left:23%; }
-.network-eastern { top:40%; right:8%; }
-.network-line { position:absolute; z-index:1; top:50%; left:50%; width:34%; height:1px; transform-origin:left center; background:#bda78c; }
-.network-line-one { transform:rotate(-125deg); }
-.network-line-two { transform:rotate(-165deg); }
-.network-line-three { transform:rotate(165deg); }
-.network-line-four { transform:rotate(125deg); }
-.network-line-five { transform:rotate(-12deg); }
-.report-sections { display:grid; align-content:start; gap:10px; }
-.report-sections h3 { margin-bottom:3px; }
-.report-sections article { display:flex; align-items:center; gap:12px; padding:11px 12px; border:1px solid #e4d8c7; border-radius:12px; background:#faf6ed; }
-.report-sections article > span { width:37px; height:37px; flex:0 0 37px; display:grid; place-items:center; border-radius:11px; color:#80583b; background:#efe3d1; }
-.report-sections article svg { width:19px; height:19px; }
-.report-sections article strong,.report-sections article small { display:block; }
-.report-sections article strong { font-size:13px; color:#514131; }
-.report-sections article small { margin-top:3px; color:#827568; font-size:11px; }
+.proposed-price { display:inline-flex; align-items:center; border:1px solid #d7c7b0; border-radius:999px; padding:7px 12px; background:#efe5d6; color:#74573e; font-size:12px; font-weight:700; }
 .institution-offer { display:grid; grid-template-columns:1fr minmax(300px,.7fr); align-items:center; gap:34px; padding:28px 0 56px; border-top:1px solid #ded1bf; }
 .institution-offer-copy h2 { margin:8px 0; font-size:32px; }
 .institution-offer-copy > p { color:#786b5e; line-height:1.8; }
@@ -828,9 +797,8 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 @media (max-width:780px) {
   .institution-home-callout { align-items:stretch; flex-direction:column; }
   .institution-home-callout .button-secondary { width:100%; }
-  .institution-hero,.report-preview-grid,.institution-offer { grid-template-columns:1fr; }
+  .institution-hero,.institution-offer { grid-template-columns:1fr; }
   .institution-hero { gap:22px; padding:32px 0; }
-  .institution-report-heading { align-items:flex-start; flex-direction:column; }
   .institution-offer { gap:18px; }
   .institution-price-card .button-primary { width:100%; }
   .institution-admin-list { grid-template-columns:1fr; }

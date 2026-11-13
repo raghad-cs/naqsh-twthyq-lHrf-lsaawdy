@@ -13,10 +13,10 @@ import {
 } from '@workspace/api-client-react';
 import type { NaqshCraft, NaqshCraftInput, NaqshDraft, NaqshDraftFields, NaqshDraftInput, NaqshReviewInput, NaqshInstitutionInterestInput } from '@workspace/api-client-react';
 import {
-  ArrowLeft, ArrowRight, Building2, Check, CheckCircle2, ChevronLeft, CircleAlert, Clock3,
-  FileText, Hand, Info, LockKeyhole, Mail, MapPin, Pencil, RefreshCw, Save, Search,
-  ShieldCheck, SlidersHorizontal, Mic, Square, X, BookOpen, ExternalLink, Trash2, Upload,
-  AudioLines, ChartColumn, ListChecks, MapPinned,
+  ArrowLeft, ArrowRight, ChartColumn, Check, CheckCircle2, ChevronLeft, CircleAlert, Clock3,
+  FileText, Hand, Info, ListChecks, LockKeyhole, Mail, MapPin, MapPinned, Pencil, RefreshCw,
+  Save, Search, ShieldCheck, SlidersHorizontal, Mic, Square, X, BookOpen, ExternalLink,
+  Trash2, Upload, AudioLines,
 } from 'lucide-react';
 import { Link, Route, Switch, Router as WouterRouter, useLocation, useParams } from 'wouter';
 import { CRAFTS } from './data/crafts';
@@ -146,32 +146,6 @@ function InstitutionsPage() {
           <li><ListChecks aria-hidden="true" /> تحديد المعلومات التي تحتاج استكمالًا.</li>
           <li><FileText aria-hidden="true" /> تقارير قابلة للتصدير.</li>
         </ul>
-      </div>
-    </section>
-
-    <section className="institution-report-preview document-panel" aria-labelledby="institution-report-title">
-      <div className="institution-report-heading">
-        <div><span className="eyebrow">تصوّر بصري</span><h2 id="institution-report-title">معاينة لشكل التقرير المقترح</h2></div>
-        <span className="report-concept-label">تصوّر بلا بيانات فعلية</span>
-      </div>
-      <div className="report-preview-grid">
-        <div className="report-region-chart">
-          <h3>التوزيع الجغرافي حسب المناطق</h3>
-          <p>عرض مقترح يربط الحرف بالمناطق المسجّلة في الدليل.</p>
-          <div className="region-network" role="img" aria-label="تمثيل تصوري لعلاقات الحرف بالمناطق دون أرقام">
-            <span className="network-line network-line-one" /><span className="network-line network-line-two" /><span className="network-line network-line-three" /><span className="network-line network-line-four" /><span className="network-line network-line-five" />
-            <span className="network-center">الحرف الموثّقة</span>
-            <span className="network-region network-riyadh">الرياض</span><span className="network-region network-makkah">مكة</span><span className="network-region network-madinah">المدينة</span><span className="network-region network-asir">عسير</span><span className="network-region network-eastern">الشرقية</span>
-          </div>
-          <small>العناصر توضيحية؛ لا تمثّل قيَمًا أو أعدادًا.</small>
-        </div>
-        <div className="report-sections">
-          <h3>أقسام التقرير المقترح</h3>
-          <article><span><Building2 aria-hidden="true" /></span><div><strong>نظرة عامة</strong><small>ملخص محتوى الدليل</small></div></article>
-          <article><span><MapPin aria-hidden="true" /></span><div><strong>التوزيع حسب المنطقة</strong><small>ارتباطات جغرافية للحرف</small></div></article>
-          <article><span><ListChecks aria-hidden="true" /></span><div><strong>استكمال التوثيق</strong><small>المعلومات التي تنتظر إضافة</small></div></article>
-          <article><span><BookOpen aria-hidden="true" /></span><div><strong>المراجع والروايات</strong><small>فصل مصادر المعرفة عن المشاركات</small></div></article>
-        </div>
       </div>
     </section>
 
