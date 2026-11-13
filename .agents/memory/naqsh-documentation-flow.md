@@ -1,0 +1,10 @@
+---
+name: Naqsh documentation journey
+description: Product requirements for reviewed text, extraction, follow-up questions, and explicit card preparation.
+---
+
+Reviewed transcript text must enter the same assisted extraction journey as written text. A saved source story is not evidence that extraction happened. Show one genuinely missing question after saved extraction, retain known answers, and open the final card only when the participant chooses to prepare it.
+
+**Why:** The user explicitly required this journey after successful transcription had led directly to a card with unfilled information.
+
+**How to apply:** Preserve the original text, make unavailable/failed assistance explicit with a manual alternative and an intentional retry, and never trigger a paid retry merely on navigation or reload. Verify changed entry paths through the interface, not only through backend responses.

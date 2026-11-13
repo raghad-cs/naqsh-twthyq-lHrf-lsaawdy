@@ -104,7 +104,9 @@ export function buildAssistantMessages(input: {
         "اسم الحرفة في craftName؛ الأدوات في tools؛ الخامات في materials؛ الخطوات في steps؛ الاستخدامات في uses.",
         "region لاسم المنطقة المذكور، وadminRegionSlug للمعرف المطابق من regions فقط. لا تستنتج المنطقة من الحرفة.",
         "locality للمدينة أو القرية، knowledgeHolderName لمن تعلم منه المشارك، storytellerName لاسم المشارك إذا ذكره.",
+        "الأحساء اسم مكان محلي يوضع في locality لا في region؛ الربط الإداري للأماكن المعروفة يعالجه التطبيق.",
         "اختر سؤال متابعة عربيًا قصيرًا واحدًا فقط عن حقل ما زال ناقصًا بعد الاستخلاص من allowedQuestionKeys.",
+        "قدّم تفاصيل ممارسة الحرفة الناقصة مثل الأدوات على سؤال أسماء المشاركين إذا عُرفت الحرفة ومكانها وخاماتها وخطواتها.",
         "لا تسأل عما ذُكر أو حُفظ. إذا اكتملت المعلومات اجعل questionKey وquestion بقيمة null.",
       ].join("\n"),
     },
@@ -171,6 +173,15 @@ export function mergeAssistantFields(
     const suggested = extracted[key];
     if (!hasValue(current[key]) && hasValue(suggested)) merged[key] = suggested;
   }
+  const normalizeLocality = (value: string) => value.trim()
+    .replace(/^(?:مدينة|محافظة)\s+/, "").replace(/[أإآ]/g, "ا");
+  const isAlAhsa = (value: string | null) =>
+    hasValue(value) && normalizeLocality(value) === "الاحساء";
+  // Some valid model responses classify a locality as a region. Repair only
+  // this explicitly supported place, preserving the participant's source text.
+  const misplacedLocality = isAlAhsa(current.region) ? current.region
+    : isAlAhsa(extracted.region) ? extracted.region : null;
+  if (!hasValue(merged.locality) && misplacedLocality) merged.locality = "الأحساء";
 
   // Region names are visible in the card; slugs alone are insufficient.
   // Preserve a user's existing name and never accept an unknown slug.
@@ -182,21 +193,27 @@ export function mergeAssistantFields(
   merged.adminRegionSlug = null;
   if (current.region.trim() === UNKNOWN) return merged;
 
-  const regionName = hasValue(current.region) ? current.region : extracted.region;
+  const currentRegion = isAlAhsa(current.region) ? "" : current.region;
+  const suggestedRegion = isAlAhsa(extracted.region) ? null : extracted.region;
+  const regionName = hasValue(currentRegion) ? currentRegion : suggestedRegion;
   const normalizeRegion = (value: string) => value.trim().replace(/^منطقة\s+/, "");
   const byName = regionName
     ? regions.find((region) => normalizeRegion(region.name) === normalizeRegion(regionName))
     : undefined;
   const bySlug = regions.find((region) => region.slug === extracted.adminRegionSlug);
+  // Explicit locality-to-administrative-area mapping, never a craft association.
+  const byLocality = isAlAhsa(merged.locality)
+    ? regions.find((region) => region.slug === "eastern")
+    : undefined;
   if (byName && bySlug && byName.slug !== bySlug.slug) {
     throw new AssistantResponseError("conflicting_region");
   }
-  const selected = byName || (!hasValue(current.region) ? bySlug : undefined);
+  const selected = byName || (!hasValue(currentRegion) ? byLocality || bySlug : undefined);
   if (selected) {
     merged.adminRegionSlug = selected.slug;
-    if (!hasValue(current.region)) merged.region = selected.name;
-  } else if (!hasValue(current.region) && hasValue(extracted.region)) {
-    merged.region = extracted.region;
+    if (!hasValue(currentRegion)) merged.region = selected.name;
+  } else if (!hasValue(currentRegion) && hasValue(suggestedRegion)) {
+    merged.region = suggestedRegion;
   }
   return merged;
 }
@@ -205,7 +222,11 @@ export function selectAssistantQuestion(
   fields: NaqshDraftFields,
   output: Pick<AssistantOutput, "questionKey" | "question">,
 ) {
-  const missing = questionKeys.filter(
+  const priority: AssistantQuestionKey[] = [
+    "craftName", "adminRegionSlug", "locality", "tools", "materials", "steps",
+    "uses", "knowledgeHolderName", "story", "storytellerName",
+  ];
+  const missing = priority.filter(
     (key) => !assistantFieldIsAnswered(fields, key),
   );
   const useModelQuestion =

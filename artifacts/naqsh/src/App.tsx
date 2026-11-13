@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { QueryClient, QueryClientProvider, useQueryClient } from '@tanstack/react-query';
 import {
   getGetNaqshAssistantStatusQueryKey, getGetNaqshCraftQueryKey, getGetNaqshDraftQueryKey,
@@ -21,6 +21,7 @@ import {
 import { Link, Route, Switch, Router as WouterRouter, useLocation, useParams } from 'wouter';
 import { CRAFTS } from './data/crafts';
 import { SaudiRegionsMap } from './components/SaudiRegionsMap';
+import { AssistantConsent } from './components/AssistantConsent';
 import { deleteLocalRecording, moveLocalRecording, readLocalRecording, saveLocalRecording } from './lib/local-audio';
 
 const queryClient = new QueryClient({ defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false } } });
@@ -45,6 +46,15 @@ const QUESTIONS: Array<{ key: keyof NaqshDraftFields; title: string; prompt: str
 const imageFor = (slug: string, apiImage?: string) => CRAFTS.find((craft) => craft.slug === slug)?.image || apiImage?.trim() || '';
 const altFor = (slug: string, apiAlt?: string) => CRAFTS.find((craft) => craft.slug === slug)?.imageAlt || apiAlt || 'صورة لحرفة من الحرف السعودية';
 const emptyValue = (value: string) => value.trim() || UNKNOWN;
+const assistantTurnKey = (id: string) => ['naqsh-assistant-turn', id];
+const assistantConsentKey = (id: string) => ['naqsh-assistant-consent', id];
+const assistantErrorKey = (id: string) => ['naqsh-assistant-error', id];
+function assistantFailureMessage(error: unknown) {
+  const failure = error as { status?: number; data?: { error?: unknown } };
+  return typeof failure.data?.error === 'string' ? failure.data.error
+    : failure.status === 429 ? 'وصلت إلى الحد المؤقت لطلبات المساعد. لم تكتمل المعالجة؛ النص والإجابات محفوظة.'
+      : 'تعذّر إكمال المساعد. بقي النص والإجابات محفوظة؛ يمكنك إعادة المحاولة أو المتابعة يدويًا.';
+}
 
 function App() {
   return <QueryClientProvider client={queryClient}><WouterRouter base={basePath}><SiteShell /></WouterRouter></QueryClientProvider>;
@@ -238,6 +248,10 @@ function AudioCapture({
   statusLoading,
   statusError,
   onTranscript,
+  onTranscriptManually,
+  reviewActions,
+  continuationPending = false,
+  continueDisabled = false,
   onHasAudio,
   onBusyChange,
   onStorageError,
@@ -250,6 +264,10 @@ function AudioCapture({
   statusLoading: boolean;
   statusError: boolean;
   onTranscript: (text: string) => boolean | void;
+  onTranscriptManually?: (text: string) => boolean | void;
+  reviewActions?: ReactNode;
+  continuationPending?: boolean;
+  continueDisabled?: boolean;
   onHasAudio?: (hasAudio: boolean) => void;
   onBusyChange?: (busy: boolean) => void;
   onStorageError?: (message: string) => void;
@@ -474,7 +492,7 @@ function AudioCapture({
       <div className="audio-secondary-actions"><button type="button" className="button-quiet" onClick={removeAudio} data-testid="button-remove-audio"><Trash2 aria-hidden="true" /> حذف التسجيل</button><label className="audio-upload-button"><Upload aria-hidden="true" /> رفع ملف صوتي<input type="file" accept="audio/*,.wav,.mp3,.m4a,.mp4,.webm,.ogg" onChange={chooseFile} data-testid="input-audio-file" /></label></div>
     </div>}
     {!audioBlob && !recording && <div className="audio-secondary-actions audio-upload-only"><label className="audio-upload-button"><Upload aria-hidden="true" /> رفع ملف صوتي<input type="file" accept="audio/*,.wav,.mp3,.m4a,.mp4,.webm,.ogg" onChange={chooseFile} data-testid="input-audio-file" /></label></div>}
-    {transcript && <div className="transcript-review"><label className="field-label" htmlFor="transcript-review">راجع نص حكايتك</label><textarea id="transcript-review" className="text-area" value={transcript} maxLength={12000} onChange={(event) => setTranscript(event.target.value)} data-testid="input-transcript-review" /><button type="button" className="button-secondary" disabled={!transcript.trim()} onClick={() => { if (onTranscript(transcript.trim()) !== false) setTranscript(''); }} data-testid="button-apply-transcript">متابعة التوثيق</button><p className="input-hint">لن يستبدل النص الأصلي؛ سيُضاف بعده لتراجعه وتعدّله.</p></div>}
+    {transcript && <div className="transcript-review"><label className="field-label" htmlFor="transcript-review">راجع نص حكايتك</label><textarea id="transcript-review" className="text-area" value={transcript} maxLength={12000} disabled={continuationPending} onChange={(event) => setTranscript(event.target.value)} data-testid="input-transcript-review" />{reviewActions}<button type="button" className="button-secondary" disabled={!transcript.trim() || continueDisabled || continuationPending} onClick={() => { if (onTranscript(transcript.trim()) !== false) setTranscript(''); }} data-testid="button-apply-transcript">{continuationPending ? 'جارٍ حفظ النص واستخراج المعلومات…' : 'متابعة التوثيق'}</button>{onTranscriptManually && <button type="button" className="button-quiet" disabled={continuationPending} onClick={() => { if (onTranscriptManually(transcript.trim()) !== false) setTranscript(''); }} data-testid="button-apply-transcript-manually">احتفظ بالنص وتابع يدويًا</button>}<p className="input-hint">لن يستبدل النص الأصلي؛ سيُضاف بعده لتراجعه وتعدّله.</p></div>}
     {audioError && <div className="error-state" role="alert" data-testid="status-audio-error">{audioError}</div>}
     {showWritingSwitch && <button type="button" className="button-quiet audio-writing-switch" onClick={onSwitchToWriting} data-testid="button-switch-to-writing"><Pencil aria-hidden="true" /> انتقل إلى الكتابة مع الاحتفاظ بالتسجيل</button>}
   </div>;
@@ -554,34 +572,79 @@ function NewDraftPage() {
   const [audioStorageError, setAudioStorageError] = useState('');
   const [captureMethod, setCaptureMethod] = useState<'audio' | 'writing' | null>(null);
   const [error, setError] = useState('');
+  const [assistantConsent, setAssistantConsent] = useState(false);
+  const continuationInFlight = useRef(false);
   useLeaveWarning(Boolean(originalText.trim() || hasAudio || audioBusy));
   const [, setLocation] = useLocation();
   const createDraft = useCreateNaqshDraft();
+  const askAssistant = useGetNaqshNextQuestion();
+  const assistantStatus = useGetNaqshAssistantStatus({ query: { enabled: Boolean(captureMethod), queryKey: getGetNaqshAssistantStatusQueryKey() } });
   const transcription = useGetNaqshTranscriptionStatus({ query: { enabled: captureMethod === 'audio', queryKey: getGetNaqshTranscriptionStatusQueryKey() } });
   const regionQuery = useListNaqshRegions({ query: { queryKey: getListNaqshRegionsQueryKey() } });
   const requestedRegion = new URLSearchParams(window.location.search).get('region') || '';
   const audioKey = 'new-anonymous';
 
-  const addTranscript = (text: string) => {
-    const next = originalText.trim() ? `${originalText.trim()}\n${text}` : text;
+  const keepTranscriptForWriting = (text: string) => {
+    const next = originalText.trim() ? `${originalText}\n${text}` : text;
     if (next.length > 12000) { setError('تجاوز النص حد ١٢٬٠٠٠ حرف؛ اختصره قبل إضافة نص التسجيل.'); return false; }
     setOriginalText(next);
     try { window.sessionStorage.setItem('naqsh-new-draft-text', next); } catch {}
     setCaptureMethod('writing');
     return true;
   };
+  const initialInput = (text: string): NaqshDraftInput => {
+    const fields = { ...EMPTY_FIELDS, story: text.trim() };
+    const chosenRegion = regionQuery.data?.find((region) => region.slug === requestedRegion);
+    if (chosenRegion) { fields.adminRegionSlug = chosenRegion.slug; fields.region = chosenRegion.name; }
+    return { originalText: text, fields };
+  };
+  const rememberDraft = async (draft: NaqshDraft) => {
+    queryClient.setQueryData(getGetNaqshDraftQueryKey(draft.id), draft);
+    try { await moveLocalRecording(audioKey, `draft-${draft.id}`); }
+    catch { setError('حُفظ النص، وبقي التسجيل في موضعه المحلي السابق لتعذّر ربطه بالمسودة.'); }
+  };
+  const continueWithAssistant = (text: string) => {
+    if (continuationInFlight.current || createDraft.isPending || askAssistant.isPending) return false;
+    if (audioBusy || audioStorageError) { setError(audioStorageError || 'انتظر اكتمال حفظ التسجيل أولًا.'); return false; }
+    if (!text.trim() || text.length > 12000) { setError('راجع النص؛ يجب ألا يكون فارغًا أو يتجاوز ١٢٬٠٠٠ حرف.'); return false; }
+    if (assistantStatus.data?.status !== 'ready') { setError(assistantStatus.data?.message || 'المساعد غير متاح. النص محفوظ؛ أعد التحقق أو تابع يدويًا.'); return false; }
+    if (!assistantConsent) { setError('وافق على إرسال النص المُراجع للمساعد قبل المتابعة.'); return false; }
+    continuationInFlight.current = true;
+    setError('');
+    setOriginalText(text);
+    try { window.sessionStorage.setItem('naqsh-new-draft-text', text); } catch {}
+    createDraft.mutate({ data: initialInput(text) }, {
+      onSuccess: async (draft) => {
+        await rememberDraft(draft);
+        queryClient.setQueryData(assistantConsentKey(draft.id), true);
+        askAssistant.mutate({ data: { draftId: draft.id, currentQuestionKey: null, answer: '', unknown: false, consentToProcess: true } }, {
+          onSuccess: (result) => {
+            queryClient.setQueryData(getGetNaqshDraftQueryKey(draft.id), { ...draft, fields: result.fields });
+            queryClient.setQueryData(assistantTurnKey(draft.id), result);
+            try { window.sessionStorage.removeItem('naqsh-new-draft-text'); } catch {}
+            continuationInFlight.current = false;
+            setLocation(`/draft/${draft.id}?guided=1&smart=1${result.finished ? '&finished=1' : ''}`);
+          },
+          onError: (failure) => {
+            queryClient.setQueryData(assistantErrorKey(draft.id), assistantFailureMessage(failure));
+            continuationInFlight.current = false;
+            setLocation(`/draft/${draft.id}?intake=1`);
+          },
+        });
+      },
+      onError: () => { continuationInFlight.current = false; setError('تعذّر حفظ المسودة؛ النص ما زال ظاهرًا ولم يُرسل للمساعد. أعد المحاولة.'); },
+    });
+    return true;
+  };
+  const addTranscript = (text: string) => continueWithAssistant(originalText.trim() ? `${originalText}\n${text}` : text);
+  const assistantControls = <AssistantConsent ready={assistantStatus.data?.status === 'ready'} loading={assistantStatus.isLoading} failed={assistantStatus.isError} message={assistantStatus.data?.message} checked={assistantConsent} onChange={setAssistantConsent} onRetry={() => { void assistantStatus.refetch(); }} />;
   const startDraft = () => {
+    if (continuationInFlight.current || createDraft.isPending || askAssistant.isPending) return;
     if (audioBusy) { setError('انتظر حتى يكتمل حفظ التسجيل ثم تابع.'); return; }
     if (audioStorageError) { setError(audioStorageError); return; }
     if (!originalText.trim()) { setError('اكتب حكايتك أو راجع النص المحوّل قبل متابعة التوثيق.'); return; }
     setError('');
-    const initialFields = { ...EMPTY_FIELDS, story: originalText.trim() };
-    const chosenRegion = regionQuery.data?.find((region) => region.slug === requestedRegion);
-    if (chosenRegion) {
-      initialFields.adminRegionSlug = chosenRegion.slug;
-      initialFields.region = chosenRegion.name;
-    }
-    const data: NaqshDraftInput = { originalText, fields: initialFields };
+    const data = initialInput(originalText);
     createDraft.mutate({ data }, { onSuccess: async (draft) => {
       queryClient.setQueryData(getGetNaqshDraftQueryKey(draft.id), draft);
       try {
@@ -590,7 +653,7 @@ function NewDraftPage() {
         setError('تم حفظ البطاقة، لكن تعذّر نقل الصوت المحلي إليها. أعد المحاولة قبل إغلاق الصفحة.');
       }
       try { window.sessionStorage.removeItem('naqsh-new-draft-text'); } catch {}
-      setLocation(`/draft/${draft.id}`);
+      setLocation(`/draft/${draft.id}?guided=1`);
     }, onError: () => setError('تعذر بدء التوثيق. تحقق من اتصالك ثم أعد المحاولة.') });
   };
 
@@ -599,9 +662,9 @@ function NewDraftPage() {
        <button type="button" className={`capture-method-card${captureMethod === 'audio' ? ' selected' : ''}`} aria-pressed={captureMethod === 'audio'} onClick={() => { setCaptureMethod('audio'); setError(''); }} data-testid="button-capture-audio"><span className="capture-method-icon"><Mic aria-hidden="true" /></span><span className="capture-method-copy"><strong>بصوتك</strong><span>احكِ لنا عن الحرفة بطريقتك</span></span></button>
        <button type="button" className={`capture-method-card${captureMethod === 'writing' ? ' selected' : ''}`} aria-pressed={captureMethod === 'writing'} onClick={() => { setCaptureMethod('writing'); setError(''); }} data-testid="button-capture-writing"><span className="capture-method-icon"><Pencil aria-hidden="true" /></span><span className="capture-method-copy"><strong>بالكتابة</strong><span>اكتب قصتك وما تعرفه عن الحرفة</span></span></button>
      </div>
-     <div id="audio-recording" hidden={captureMethod !== 'audio'}><AudioCapture storageKey={audioKey} active={captureMethod === 'audio'} isReady={transcription.data?.status === 'ready'} statusLoading={transcription.isLoading} statusError={transcription.isError} onTranscript={addTranscript} onHasAudio={setHasAudio} onBusyChange={setAudioBusy} onStorageError={(message) => { setAudioStorageError(message); setError(message); }} showWritingSwitch onSwitchToWriting={() => { setCaptureMethod('writing'); setError(''); }} /></div>
+     <div id="audio-recording" hidden={captureMethod !== 'audio'}><AudioCapture storageKey={audioKey} active={captureMethod === 'audio'} isReady={transcription.data?.status === 'ready'} statusLoading={transcription.isLoading} statusError={transcription.isError} onTranscript={addTranscript} onTranscriptManually={keepTranscriptForWriting} reviewActions={assistantControls} continuationPending={createDraft.isPending || askAssistant.isPending} continueDisabled={!assistantConsent || assistantStatus.data?.status !== 'ready'} onHasAudio={setHasAudio} onBusyChange={setAudioBusy} onStorageError={(message) => { setAudioStorageError(message); setError(message); }} showWritingSwitch onSwitchToWriting={() => { setCaptureMethod('writing'); setError(''); }} /></div>
      {audioStorageError && captureMethod === 'writing' && <div className="error-state" role="alert" data-testid="status-audio-storage-error">{audioStorageError}</div>}
-      {captureMethod === 'writing' && <section id="original-text" className="writing-capture"><h3>اكتب حكايتك</h3><p>وش الحرفة؟ وكيف عرفتها؟ احكِ لنا ما تتذكره عنها</p><label className="visually-hidden" htmlFor="original-text">نص حكايتك</label><textarea id="original-text" className="text-area" value={originalText} maxLength={12000} onChange={(event) => { setOriginalText(event.target.value); try { window.sessionStorage.setItem('naqsh-new-draft-text', event.target.value); } catch {} setError(''); }} placeholder="اكتب الحكاية أو ما تتذكره عن الحرفة..." data-testid="input-original-text" /><p className="input-hint">حتى ١٢٬٠٠٠ حرف. لن تُرسل القصة للمراجعة قبل موافقتك.</p><div className="writing-actions"><span className="step-count">لن تُرسل القصة دون موافقتك</span><button type="button" className="button-primary" disabled={createDraft.isPending || audioBusy} onClick={startDraft} data-testid="button-start-documentation">{audioBusy ? 'جارٍ حفظ التسجيل…' : createDraft.isPending ? 'جارٍ بدء التوثيق…' : 'ابدأ توثيق حكايتي'} <ArrowLeft aria-hidden="true" /></button></div></section>}
+      {captureMethod === 'writing' && <section id="original-text" className="writing-capture"><h3>راجع نص حكايتك</h3><p>وش الحرفة؟ وكيف عرفتها؟ احكِ لنا ما تتذكره عنها</p><label className="visually-hidden" htmlFor="original-story">نص حكايتك</label><textarea id="original-story" className="text-area" value={originalText} disabled={createDraft.isPending || askAssistant.isPending} maxLength={12000} onChange={(event) => { setOriginalText(event.target.value); try { window.sessionStorage.setItem('naqsh-new-draft-text', event.target.value); } catch {} setError(''); }} placeholder="اكتب الحكاية أو ما تتذكره عن الحرفة..." data-testid="input-original-text" /><p className="input-hint">حتى ١٢٬٠٠٠ حرف. لن تُرسل القصة للمراجعة قبل موافقتك.</p>{assistantControls}<div className="writing-actions"><button type="button" className="button-quiet" disabled={createDraft.isPending || askAssistant.isPending || audioBusy} onClick={startDraft} data-testid="button-start-manual-documentation">تابع يدويًا دون المساعد</button><button type="button" className="button-primary" disabled={createDraft.isPending || askAssistant.isPending || audioBusy || !assistantConsent || assistantStatus.data?.status !== 'ready'} onClick={() => continueWithAssistant(originalText)} data-testid="button-start-documentation">{createDraft.isPending || askAssistant.isPending ? 'جارٍ حفظ النص واستخراج المعلومات…' : 'متابعة التوثيق'} <ArrowLeft aria-hidden="true" /></button></div></section>}
      {error && <div className="error-state" role="alert" data-testid="status-create-error">{error}</div>}
      {!captureMethod && <p className="capture-choice-hint">اختر طريقة المشاركة لبدء حكايتك.</p>}
      </div></section></div>;
@@ -638,9 +701,13 @@ function DraftPage() {
   const qc = useQueryClient();
   const guidedInitial = new URLSearchParams(window.location.search).get('guided') === '1';
   const assistantInitial = new URLSearchParams(window.location.search).get('smart') === '1';
+  const reviewExplicit = new URLSearchParams(window.location.search).get('review') === '1';
+  const intakeRequested = new URLSearchParams(window.location.search).get('intake') === '1';
   const [guided, setGuided] = useState(guidedInitial);
   const [assistantMode, setAssistantMode] = useState(assistantInitial);
-  const [assistantConsent, setAssistantConsent] = useState(false);
+  const [assistantFinished, setAssistantFinished] = useState(new URLSearchParams(window.location.search).get('finished') === '1');
+  const [assistantConsent, setAssistantConsent] = useState(qc.getQueryData(assistantConsentKey(id)) === true);
+  const [assistantRetry, setAssistantRetry] = useState<'initial' | 'answer' | 'unknown' | null>(qc.getQueryData(assistantErrorKey(id)) ? 'initial' : null);
   const [step, setStep] = useState(0);
   const [fields, setFields] = useState<NaqshDraftFields>({ ...EMPTY_FIELDS });
   const [originalText, setOriginalText] = useState('');
@@ -650,7 +717,7 @@ function DraftPage() {
   const [consentPublish, setConsentPublish] = useState(false);
   const [consentAttribution, setConsentAttribution] = useState<boolean | null>(null);
   const [message, setMessage] = useState('');
-  const [error, setError] = useState('');
+  const [error, setError] = useState(qc.getQueryData<string>(assistantErrorKey(id)) || '');
   const initialized = useRef('');
   const draftQuery = useGetNaqshDraft(id, { query: { enabled: Boolean(id), queryKey: getGetNaqshDraftQueryKey(id) } });
   const update = useUpdateNaqshDraft();
@@ -678,8 +745,13 @@ function DraftPage() {
       setConsentPublish(draft.consentToPublish);
       setConsentAttribution(draft.status === 'draft' && !draft.submittedAt ? null : draft.consentToAttribution);
       const firstMissing = nextMissing(savedFields);
-      if (guidedInitial && firstMissing >= 0) setStep(firstMissing);
-      if (guidedInitial && firstMissing < 0) setGuided(false);
+      const turn = qc.getQueryData<NaqshAssistantOutput>(assistantTurnKey(id));
+      const suggested = turn?.questionKey ? QUESTIONS.findIndex(({ key }) => key === turn.questionKey && !isAnswered(savedFields, key)) : -1;
+      if (guidedInitial) {
+        setStep(suggested >= 0 ? suggested : Math.max(firstMissing, 0));
+        setAssistantPrompt(suggested >= 0 ? turn?.question || '' : '');
+        if (firstMissing < 0 || turn?.finished) setAssistantFinished(true);
+      }
     }
   }, [draft, id, guidedInitial]);
   const save = (nextFields: NaqshDraftFields, nextOriginal: string, done?: () => void) => {
@@ -698,8 +770,24 @@ function DraftPage() {
     });
     setFields(returnedFields);
     setError('');
+    setAssistantRetry(null);
+    qc.removeQueries({ queryKey: assistantErrorKey(id), exact: true });
     setMessage('معلومات البطاقة محفوظة على الخادم.');
     return returnedFields;
+  };
+  const showAssistantResult = (result: NaqshAssistantOutput) => {
+    const returnedFields = adoptAssistantFields(result);
+    qc.setQueryData(assistantTurnKey(id), result);
+    qc.setQueryData(assistantConsentKey(id), true);
+    const returnedIndex = result.questionKey ? QUESTIONS.findIndex(({ key }) => key === result.questionKey) : -1;
+    const nextIndex = returnedIndex >= 0 ? returnedIndex : nextMissing(returnedFields);
+    const finished = result.finished || nextIndex < 0;
+    setAssistantMode(true);
+    setAssistantFinished(finished);
+    setGuided(true);
+    setStep(Math.max(nextIndex, 0));
+    setAssistantPrompt(finished ? '' : result.question || '');
+    setLocation(`/draft/${id}?guided=1&smart=1${finished ? '&finished=1' : ''}`);
   };
   const saveAnswer = (value: string, finish = false, unknown = false) => {
     if (!finish && !unknown && !value.trim()) { setError('اكتب إجابتك، أو اختر «لا أعرف».'); return; }
@@ -715,14 +803,19 @@ function DraftPage() {
     }
     const next = nextMissing(updated, step);
     setAssistantPrompt('');
-    const complete = finish || next === -1;
+    const complete = finish;
     const normalized = complete ? { ...updated, craftName: emptyValue(updated.craftName), region: emptyValue(updated.region), locality: emptyValue(updated.locality), knowledgeHolderName: emptyValue(updated.knowledgeHolderName), tools: emptyValue(updated.tools), materials: emptyValue(updated.materials), steps: emptyValue(updated.steps), uses: emptyValue(updated.uses), story: emptyValue(updated.story), storytellerName: emptyValue(updated.storytellerName) } : updated;
     setFields(normalized);
-    save(normalized, originalText, () => { if (complete) { setGuided(false); setLocation(`/draft/${id}`); } else setStep(next); });
+    save(normalized, originalText, () => {
+      if (complete) { setGuided(false); setLocation(`/draft/${id}?review=1${assistantMode ? '&smart=1' : ''}`); }
+      else if (next < 0) { setAssistantFinished(true); setGuided(true); setLocation(`/draft/${id}?guided=1&finished=1${assistantMode ? '&smart=1' : ''}`); }
+      else setStep(next);
+    });
   };
-  const requestAssistantQuestion = (unknown = false) => {
+  const requestAssistantQuestion = (unknown = false, confirmedReady = false) => {
     if (askAssistant.isPending || update.isPending) return;
-    if (!activeQuestion || assistantStatus.data?.status !== 'ready') return;
+    if (!activeQuestion) return;
+    if (!confirmedReady && assistantStatus.data?.status !== 'ready') { setError(assistantStatus.data?.message || 'المساعد غير متاح؛ أعد التحقق دون فقدان إجابتك.'); setAssistantRetry(unknown ? 'unknown' : 'answer'); return; }
     if (!assistantConsent) { setError('وافق على إرسال إجاباتك للمساعد قبل المتابعة.'); return; }
     if (!unknown && !value.trim()) { setError('اكتب إجابتك، أو اختر «لا أعرف».'); return; }
     setError('');
@@ -730,32 +823,10 @@ function DraftPage() {
       ? regionQuery.data?.find((region) => region.slug === value)?.name || value
       : value.trim();
     askAssistant.mutate({ data: { draftId: id, currentQuestionKey: activeQuestion.key, answer, unknown, consentToProcess: true } }, {
-      onSuccess: (result) => {
-        const returnedFields = adoptAssistantFields(result);
-        const returnedIndex = result.questionKey ? QUESTIONS.findIndex((item) => item.key === result.questionKey) : -1;
-        const nextIndex = returnedIndex >= 0 ? returnedIndex : nextMissing(returnedFields);
-        setAssistantMode(true);
-        if (result.finished || (nextIndex < 0 && !result.question)) {
-          setGuided(false);
-          setLocation(`/draft/${id}?smart=1`);
-        } else if (nextIndex >= 0) {
-          setStep(nextIndex);
-          setAssistantPrompt(result.question || '');
-          setGuided(true);
-          setLocation(`/draft/${id}?guided=1&smart=1`);
-        } else {
-          setGuided(false);
-          setLocation(`/draft/${id}?smart=1`);
-        }
-      },
+      onSuccess: showAssistantResult,
       onError: (requestError) => {
-        const status = (requestError as { status?: number }).status;
-        setAssistantMode(false);
-        setAssistantConsent(false);
-        setLocation(`/draft/${id}?guided=1`);
-        setError(status === 429
-          ? 'وصلت إلى الحد المؤقت لطلبات المساعد. يمكنك متابعة التوثيق يدويًا.'
-          : 'تعذر إكمال المساعد. إجابتك ما زالت ظاهرة؛ يمكنك متابعة التوثيق يدويًا.');
+        setAssistantRetry(unknown ? 'unknown' : 'answer');
+        setError(assistantFailureMessage(requestError));
       },
     });
   };
@@ -766,47 +837,42 @@ function DraftPage() {
     if (!fields.story.trim() || fields.story.trim() === UNKNOWN) { setError('اكتب القصة أو أضفها من النص الأصلي قبل الإرسال.'); return; }
     submit.mutate({ id, data: { consentToPublish: consentPublish, consentToAttribution: consentAttribution } }, { onSuccess: (saved) => { qc.setQueryData(getGetNaqshDraftQueryKey(id), saved); setMessage(`أُرسلت البطاقة بانتظار المراجعة. الرقم المرجعي: ${saved.referenceCode || 'غير متاح'}`); setError(''); }, onError: () => setError('تعذر إرسال البطاقة للمراجعة. أعد المحاولة.') });
   };
-  const requestInitialAssistantQuestion = () => {
-    if (assistantStatus.data?.status !== 'ready' || askAssistant.isPending || update.isPending) return;
-    if (!assistantConsent) { setError('وافق على إرسال نص الحكاية للمساعد قبل الاستخراج.'); return; }
-    if (!draft?.originalText.trim()) { setError('أضف نص الحكاية أولًا قبل طلب الاستخراج.'); return; }
-    if (editingOriginal || editingFields || originalText !== draft.originalText || JSON.stringify(fields) !== JSON.stringify(draft.fields)) { setError('احفظ تعديلات النص والحقول قبل طلب الاستخراج.'); return; }
+  const runInitialAssistantRequest = () => {
     askAssistant.mutate({ data: { draftId: id, currentQuestionKey: null, answer: '', unknown: false, consentToProcess: true } }, {
-      onSuccess: (result) => {
-        adoptAssistantFields(result);
-        const nextIndex = result.questionKey ? QUESTIONS.findIndex((item) => item.key === result.questionKey) : -1;
-        setAssistantMode(true);
-        if (result.finished || nextIndex < 0) {
-          setGuided(false);
-          setLocation(`/draft/${id}?smart=1`);
-        } else {
-          setStep(nextIndex);
-          setAssistantPrompt(result.question || '');
-          setGuided(true);
-          setLocation(`/draft/${id}?guided=1&smart=1`);
-        }
-      },
+      onSuccess: showAssistantResult,
       onError: (requestError) => {
-        const serviceError = requestError as { status?: number; data?: { error?: unknown } };
-        setError(serviceError.status === 429
-          ? 'وصلت إلى الحد المؤقت لطلبات المساعد. بقيت البطاقة كما هي؛ يمكنك استكمالها يدويًا والمحاولة لاحقًا.'
-          : typeof serviceError.data?.error === 'string'
-            ? serviceError.data.error
-            : 'تعذّر الاستخلاص. بقي النص والبطاقة كما هما؛ يمكنك استكمالهما يدويًا.');
+        setAssistantRetry('initial');
+        setError(assistantFailureMessage(requestError));
+        setGuided(false);
+        setLocation(`/draft/${id}?intake=1`);
       },
     });
   };
-  const appendDraftTranscript = (text: string) => {
+  const requestInitialAssistantQuestion = (confirmedReady = false) => {
+    if (askAssistant.isPending || update.isPending) return;
+    if (!confirmedReady && assistantStatus.data?.status !== 'ready') { setError(assistantStatus.data?.message || 'المساعد غير متاح؛ النص محفوظ ولم يبدأ الاستخلاص.'); setAssistantRetry('initial'); return; }
+    if (!assistantConsent) { setError('وافق على إرسال نص الحكاية للمساعد قبل الاستخراج.'); return; }
+    if (!draft?.originalText.trim()) { setError('أضف نص الحكاية أولًا قبل طلب الاستخراج.'); return; }
+    if (editingOriginal || editingFields || originalText !== draft.originalText || Object.keys(EMPTY_FIELDS).some((key) => fields[key as keyof NaqshDraftFields] !== draft.fields[key as keyof NaqshDraftFields])) { setError('احفظ تعديلات النص والحقول قبل طلب الاستخراج.'); return; }
+    runInitialAssistantRequest();
+  };
+  const appendDraftTranscript = (text: string, smart = true) => {
     if (askAssistant.isPending || update.isPending) { setError('انتظر اكتمال المعالجة والحفظ قبل إضافة نص التسجيل.'); return false; }
-    const updatedText = originalText.trim() ? `${originalText.trim()}\n${text}` : text;
+    if (smart && (assistantStatus.data?.status !== 'ready' || !assistantConsent)) { setError('يلزم توفر المساعد وموافقتك على إرسال النص؛ لم يبدأ الاستخلاص.'); return false; }
+    const updatedText = originalText.trim() ? `${originalText}\n${text}` : text;
     if (updatedText.length > 12000) { setError('تجاوز النص الأصلي حد ١٢٬٠٠٠ حرف؛ اختصره قبل إضافة نص التسجيل.'); return false; }
     setOriginalText(updatedText);
-    save(fields, updatedText);
+    save(fields, updatedText, smart ? runInitialAssistantRequest : undefined);
     return true;
   };
-  if (draftQuery.isLoading) return <div className="page-frame"><LoadingState label="جارٍ تحميل بطاقة التوثيق…" /></div>;
+  if (draftQuery.isLoading || (draft && initialized.current !== id)) return <div className="page-frame"><LoadingState label="جارٍ تحميل بطاقة التوثيق…" /></div>;
   if (draftQuery.isError || !draft) return <div className="page-frame"><div className="document-wrap document-panel empty-state"><span className="empty-icon"><CircleAlert aria-hidden="true" /></span><h2>لم نتمكن من فتح بطاقة التوثيق</h2><p>تحقق من الاتصال ثم أعد المحاولة، أو ابدأ توثيقًا جديدًا.</p><div className="hero-actions" style={{ justifyContent: 'center' }}><button type="button" className="button-primary" onClick={() => { void draftQuery.refetch(); }} data-testid="button-retry-draft"><RefreshCw aria-hidden="true" /> أعد المحاولة</button><Link href="/document" className="button-secondary" data-testid="link-new-document-error">ابدأ توثيقًا جديدًا</Link></div></div></div>;
-  const activeQuestion = guided ? question : undefined;
+  const activeQuestion = guided && !assistantFinished ? question : undefined;
+  const hasStructuredFacts = ['craftName', 'region', 'locality', 'tools', 'materials', 'steps', 'uses'].some((key) => {
+    const item = fields[key as keyof NaqshDraftFields];
+    return Boolean(item?.trim() && item.trim() !== UNKNOWN);
+  });
+  const intake = canSubmit && !guided && !reviewExplicit && (intakeRequested || !hasStructuredFacts);
   const value = activeQuestion ? (fields[activeQuestion.key] ?? '') : '';
   const applyGuidedTranscript = (text: string) => {
     if (!activeQuestion) return false;
@@ -829,11 +895,11 @@ function DraftPage() {
   };
   return <div className="page-frame appear"><section className="document-wrap"><div className="document-heading"><span className="eyebrow">بطاقة توثيق</span><h1 className="page-title">{guided ? assistantMode ? 'نكمّل حكايتك سؤالًا واحدًا كل مرة.' : 'سؤال واحد في كل مرة.' : 'بطاقة توثيقك'}</h1><p className="page-lead">النص الأصلي مستقل عن المعلومات المرجعية. هذه البطاقة لا تُعتمد إلا عبر المراجعة.</p></div>
     <div className="draft-state-line" data-testid="status-draft-state"><StatusBadge status={draft.status} />{draft.referenceCode && <span>الرقم المرجعي: {draft.referenceCode}</span>}{draft.statusNote && <span>{draft.statusNote}</span>}</div>
-    {error && <div className="error-state" role="alert" data-testid="status-draft-error">{error}</div>}{message && <div className="saving-state" role="status" data-testid="status-draft-message"><Check aria-hidden="true" />{message}</div>}
-    {guided && activeQuestion ? <div className="document-panel">{assistantMode ? <StorySummary fields={fields} /> : <div className="guide-progress" aria-label={`السؤال ${step + 1} من ${QUESTIONS.length}`}>{QUESTIONS.map((q, i) => <span className={i <= step ? 'done' : ''} key={q.key} />)}</div>}<div className="editor-title"><h2>{activeQuestion.title}</h2><span className="step-count">{assistantMode ? 'سؤال متابعة' : `السؤال ${step + 1} من ${QUESTIONS.length}`}</span></div><p className="question-prompt" data-testid="text-current-question">{assistantPrompt || activeQuestion.prompt}</p>
+    {error && <div className="error-state" role="alert" data-testid="status-draft-error">{error}{assistantRetry && <button type="button" className="button-secondary" disabled={askAssistant.isPending || update.isPending} onClick={async () => { const status = await assistantStatus.refetch(); if (status.data?.status !== 'ready') { setError(status.data?.message || 'المساعد غير متاح الآن.'); return; } if (assistantRetry === 'initial') requestInitialAssistantQuestion(true); else requestAssistantQuestion(assistantRetry === 'unknown', true); }} data-testid="button-retry-assistant">إعادة محاولة المساعد</button>}</div>}{message && <div className="saving-state" role="status" data-testid="status-draft-message"><Check aria-hidden="true" />{message}</div>}
+    {intake ? <div className="document-panel" data-testid="panel-assistant-intake"><h2>نستخرج معلومات الحرفة قبل تجهيز البطاقة</h2><p>النص محفوظ كما راجعته. لم تُجهّز بطاقة التوثيق النهائية بعد.</p><div className="review-original" data-testid="text-original-review">{draft.originalText}</div><AssistantConsent ready={assistantStatus.data?.status === 'ready'} loading={assistantStatus.isLoading} failed={assistantStatus.isError} message={assistantStatus.data?.message} checked={assistantConsent} onChange={setAssistantConsent} onRetry={() => { void assistantStatus.refetch(); }} /><div className="form-actions"><button type="button" className="button-primary" disabled={!assistantConsent || assistantStatus.data?.status !== 'ready' || askAssistant.isPending} onClick={() => requestInitialAssistantQuestion()} data-testid="button-assistant-review">{askAssistant.isPending ? 'جارٍ استخراج معلومات الحرفة…' : 'متابعة التوثيق'}</button><button type="button" className="button-quiet" disabled={askAssistant.isPending} onClick={() => { setAssistantMode(false); setAssistantFinished(false); setStep(Math.max(nextMissing(fields), 0)); setGuided(true); setLocation(`/draft/${id}?guided=1`); }} data-testid="button-manual-guidance">استكمل يدويًا دون المساعد</button></div></div> : guided && !activeQuestion ? <div className="document-panel" data-testid="panel-guidance-complete"><StorySummary fields={fields} /><h2>حُفظت المعلومات التي ذكرتها</h2><p>لا توجد أسئلة ناقصة أخرى. لن نفتح البطاقة النهائية قبل اختيارك تجهيزها.</p><button type="button" className="button-primary" onClick={() => { setGuided(false); setLocation(`/draft/${id}?review=1${assistantMode ? '&smart=1' : ''}`); }} data-testid="button-finish-review">جهّز بطاقة التوثيق</button></div> : guided && activeQuestion ? <div className="document-panel">{assistantMode ? <StorySummary fields={fields} /> : <div className="guide-progress" aria-label={`السؤال ${step + 1} من ${QUESTIONS.length}`}>{QUESTIONS.map((q, i) => <span className={i <= step ? 'done' : ''} key={q.key} />)}</div>}<div className="editor-title"><h2>{activeQuestion.title}</h2><span className="step-count">{assistantMode ? 'سؤال متابعة' : `السؤال ${step + 1} من ${QUESTIONS.length}`}</span></div><p className="question-prompt" data-testid="text-current-question">{assistantPrompt || activeQuestion.prompt}</p>
       <label className="field-label" htmlFor={`draft-${activeQuestion.key}`}>{activeQuestion.title}</label>{activeQuestion.key === 'craftName' ? <><input id={`draft-${activeQuestion.key}`} className="text-input" list="craft-name-options" value={value === UNKNOWN ? '' : value} maxLength={160} onChange={(event) => setFields((current) => ({ ...current, craftName: event.target.value }))} placeholder="اكتب اسم الحرفة كما تعرفه" data-testid="input-draft-craftName" /><datalist id="craft-name-options">{CRAFTS.map((craft) => <option value={craft.name} key={craft.slug} />)}</datalist></> : activeQuestion.key === 'adminRegionSlug' ? <select id={`draft-${activeQuestion.key}`} className="select-input" value={fields.adminRegionSlug || ''} onChange={(event) => { const selected = regionQuery.data?.find((region) => region.slug === event.target.value); setFields((current) => ({ ...current, adminRegionSlug: selected?.slug || null, region: selected?.name || '' })); }} data-testid="select-draft-region"><option value="">اختر المنطقة</option>{(regionQuery.data || []).map((region) => <option key={region.slug} value={region.slug}>{region.name}</option>)}</select> : activeQuestion.multiline ? <textarea id={`draft-${activeQuestion.key}`} className="text-area" value={value === UNKNOWN ? '' : value} maxLength={activeQuestion.key === 'steps' ? 4000 : activeQuestion.key === 'story' ? 8000 : 2000} onChange={(event) => setFields((current) => ({ ...current, [activeQuestion.key]: event.target.value }))} placeholder="اكتب ما تعرفه..." data-testid={`input-draft-${activeQuestion.key}`} /> : <input id={`draft-${activeQuestion.key}`} className="text-input" value={value === UNKNOWN ? '' : value} maxLength={activeQuestion.key === 'locality' ? 120 : 160} onChange={(event) => setFields((current) => ({ ...current, [activeQuestion.key]: event.target.value }))} placeholder="اكتب ما تعرفه..." data-testid={`input-draft-${activeQuestion.key}`} />}
       <p className="input-hint">{activeQuestion.hint}</p><AudioCapture storageKey={`draft-${id}-answer-${activeQuestion.key}`} isReady={transcription.data?.status === 'ready'} statusLoading={transcription.isLoading} statusError={transcription.isError} onTranscript={applyGuidedTranscript} />
-      {assistantMode && assistantStatus.data?.status === 'ready' && <label className="consent-row assistant-send-consent"><input type="checkbox" checked={assistantConsent} onChange={(event) => setAssistantConsent(event.target.checked)} data-testid="check-consent-assistant-send" /><span><strong>أوافق على إرسال إجاباتي للمساعد</strong><small>سيستخدمها لاختيار سؤال واحد عن أهم تفصيل غير مذكور؛ لا يضيف معلومات من خارج ما قلته.</small></span></label>}
+      {assistantMode && <AssistantConsent ready={assistantStatus.data?.status === 'ready'} loading={assistantStatus.isLoading} failed={assistantStatus.isError} message={assistantStatus.data?.message} checked={assistantConsent} onChange={setAssistantConsent} onRetry={() => { void assistantStatus.refetch(); }} />}
       <div className="form-actions"><button type="button" className="button-quiet" disabled={update.isPending || askAssistant.isPending} onClick={() => saveAnswer(value, true)} data-testid="button-finish-review">جهّز بطاقة التوثيق</button><div className="answer-actions"><button type="button" className="button-secondary" disabled={assistantMode || step === 0} onClick={() => { setAssistantPrompt(''); setStep((s) => Math.max(s - 1, 0)); }} data-testid="button-previous-question"><ArrowRight aria-hidden="true" /> السابق</button><button type="button" className="button-quiet" disabled={assistantMode && !assistantConsent} onClick={() => assistantMode ? requestAssistantQuestion(true) : saveAnswer(UNKNOWN, false, true)} data-testid="button-unknown">لا أعرف</button><button type="button" className="button-primary" disabled={update.isPending || askAssistant.isPending || (assistantMode && !assistantConsent)} onClick={() => assistantMode ? requestAssistantQuestion() : saveAnswer(value)} data-testid="button-next-question">{update.isPending ? 'جارٍ الحفظ…' : askAssistant.isPending ? 'جارٍ اختيار السؤال…' : assistantMode ? 'متابعة مع المساعد' : 'التالي'} <ArrowLeft aria-hidden="true" /></button></div></div><div className="notice" style={{ marginTop: 22 }} data-testid="status-draft-assistant"><Hand aria-hidden="true" /><span>{assistantMode && assistantStatus.data?.status === 'ready' ? 'المعلومات التي ذكرتها محفوظة منفصلة عن النص الأصلي. يمكنك إيقاف الأسئلة وتجهيز البطاقة في أي وقت.' : assistantStatus.isLoading ? 'جارٍ التحقق من حالة المساعد…' : assistantStatus.isError ? 'تعذر التحقق من حالة المساعد؛ الإرشاد اليدوي متاح.' : assistantStatus.data?.status === 'ready' ? assistantStatus.data.message : assistantStatus.data?.message || 'الإرشاد يدوي؛ المساعد غير مهيأ.'}</span></div></div> :
       <>
         <StorySummary fields={fields} />
@@ -841,10 +907,10 @@ function DraftPage() {
         <div className="review-card"><div className="review-header"><h3>بطاقة الرواية</h3><button type="button" className="button-secondary" disabled={askAssistant.isPending} onClick={() => setEditingFields((v) => !v)} data-testid="button-edit-fields"><Pencil aria-hidden="true" /> {editingFields ? 'إغلاق التعديل' : 'تعديل الحقول'}</button></div><div className="review-body">
           <div className="editor-title"><h2>النص الأصلي</h2><button type="button" className="button-quiet" disabled={askAssistant.isPending} onClick={() => { setEditingOriginal((v) => !v); setOriginalText(draft.originalText); }} data-testid="button-toggle-original-edit"><Pencil aria-hidden="true" /> {editingOriginal ? 'إغلاق التعديل' : 'تعديل النص'}</button></div>
           {editingOriginal ? <div className="original-edit"><label className="field-label" htmlFor="edit-original-text">النص كما تود حفظه</label><textarea id="edit-original-text" className="text-area" maxLength={12000} value={originalText} onChange={(e) => setOriginalText(e.target.value)} data-testid="input-edit-original" /><button type="button" className="button-primary" onClick={() => save(fields, originalText, () => setEditingOriginal(false))} data-testid="button-save-original-edit"><Save aria-hidden="true" /> احفظ النص الأصلي</button></div> : <div className="review-original" data-testid="text-original-review">{draft.originalText || 'لا يوجد نص محفوظ.'}</div>}
-          <AudioCapture storageKey={`draft-${id}`} isReady={transcription.data?.status === 'ready'} statusLoading={transcription.isLoading} statusError={transcription.isError} onTranscript={appendDraftTranscript} />
+          <AudioCapture storageKey={`draft-${id}`} isReady={transcription.data?.status === 'ready'} statusLoading={transcription.isLoading} statusError={transcription.isError} onTranscript={(text) => appendDraftTranscript(text)} onTranscriptManually={(text) => appendDraftTranscript(text, false)} reviewActions={<AssistantConsent ready={assistantStatus.data?.status === 'ready'} loading={assistantStatus.isLoading} failed={assistantStatus.isError} message={assistantStatus.data?.message} checked={assistantConsent} onChange={setAssistantConsent} onRetry={() => { void assistantStatus.refetch(); }} />} continuationPending={update.isPending || askAssistant.isPending} continueDisabled={!assistantConsent || assistantStatus.data?.status !== 'ready'} />
            <h2 className="subsection-title">حقول الرواية</h2>{editingFields ? <><div className="review-grid">{QUESTIONS.map(({ key, title, multiline }) => <label className="review-item review-edit-item" key={key} data-testid={`field-review-${key}`}><span>{title}</span>{key === 'craftName' ? <input className="text-input" list="craft-name-options" value={fields.craftName === UNKNOWN ? '' : fields.craftName} maxLength={160} onChange={(event) => setFields((current) => ({ ...current, craftName: event.target.value }))} data-testid={`input-edit-${key}`} /> : key === 'adminRegionSlug' ? <select className="select-input" value={fields.adminRegionSlug || ''} onChange={(event) => { const selected = regionQuery.data?.find((region) => region.slug === event.target.value); setFields((current) => ({ ...current, adminRegionSlug: selected?.slug || null, region: selected?.name || '' })); }} data-testid={`input-edit-${key}`}><option value="">غير موثّق</option>{(regionQuery.data || []).map((region) => <option value={region.slug} key={region.slug}>{region.name}</option>)}</select> : multiline ? <textarea className="text-area" maxLength={key === 'steps' ? 4000 : key === 'story' ? 8000 : 2000} value={(fields[key] ?? '') === UNKNOWN ? '' : fields[key] ?? ''} onChange={(event) => setFields((current) => ({ ...current, [key]: event.target.value }))} data-testid={`input-edit-${key}`} /> : <input className="text-input" maxLength={key === 'locality' ? 120 : key === 'storytellerName' || key === 'knowledgeHolderName' ? 160 : 2000} value={(fields[key] ?? '') === UNKNOWN ? '' : fields[key] ?? ''} onChange={(event) => setFields((current) => ({ ...current, [key]: event.target.value }))} data-testid={`input-edit-${key}`} />}</label>)}</div><div className="form-actions"><span className="step-count">النص والحقول منفصلان</span><button type="button" className="button-primary" onClick={saveAllFields} disabled={update.isPending} data-testid="button-save-fields"><Save aria-hidden="true" /> احفظ الحقول</button></div></> : <div className="review-grid">{QUESTIONS.map(({ key, title }) => <div className="review-item" key={key} data-testid={`field-review-${key}`}><span>{title}</span><strong>{key === 'adminRegionSlug' ? draft.fields.region || UNKNOWN : draft.fields[key] || UNKNOWN}</strong></div>)}</div>}
         </div></div>
-        {!assistantMode && assistantStatus.data?.status === 'ready' && <section className="assistant-consent-panel"><p>يمكن للمساعد استخراج ما ورد في نصك فقط، ثم اقتراح سؤال واحد عن أهم تفصيل ناقص. يتطلب ذلك إرسال النص إلى OpenAI عبر Replit AI Integrations.</p><label className="consent-row"><input type="checkbox" checked={assistantConsent} onChange={(event) => setAssistantConsent(event.target.checked)} data-testid="check-consent-assistant-send" /><span><strong>أوافق على إرسال نص حكايتي للمساعد</strong><small>لا يضيف المساعد معلومات من معرفته العامة، ويمكنك متابعة البطاقة يدويًا بدلًا من ذلك.</small></span></label><button type="button" className="button-primary" onClick={requestInitialAssistantQuestion} disabled={!assistantConsent || askAssistant.isPending || update.isPending || editingOriginal || !draft.originalText.trim()} data-testid="button-assistant-review">{askAssistant.isPending ? 'جارٍ استخراج ما ورد في الحكاية…' : 'استخرج ما ورد في حكايتي'}</button></section>}
+        {!assistantMode && assistantStatus.data?.status === 'ready' && <section className="assistant-consent-panel"><p>يمكن للمساعد استخراج ما ورد في نصك فقط، ثم اقتراح سؤال واحد عن أهم تفصيل ناقص. يتطلب ذلك إرسال النص إلى OpenAI عبر Replit AI Integrations.</p><label className="consent-row"><input type="checkbox" checked={assistantConsent} onChange={(event) => setAssistantConsent(event.target.checked)} data-testid="check-consent-assistant-send" /><span><strong>أوافق على إرسال نص حكايتي للمساعد</strong><small>لا يضيف المساعد معلومات من معرفته العامة، ويمكنك متابعة البطاقة يدويًا بدلًا من ذلك.</small></span></label><button type="button" className="button-primary" onClick={() => requestInitialAssistantQuestion()} disabled={!assistantConsent || askAssistant.isPending || update.isPending || editingOriginal || !draft.originalText.trim()} data-testid="button-assistant-review">{askAssistant.isPending ? 'جارٍ استخراج ما ورد في الحكاية…' : 'استخرج ما ورد في حكايتي'}</button></section>}
         {assistantStatus.data?.status !== 'ready' && <div className="notice" data-testid="status-draft-assistant"><Hand aria-hidden="true" /><span>{assistantStatus.isLoading ? 'جارٍ التحقق من حالة المساعد…' : assistantStatus.isError ? 'تعذر التحقق من حالة المساعد؛ التوثيق اليدوي متاح.' : assistantStatus.data?.message || 'المساعد غير مهيأ؛ يمكنك متابعة الحقول يدويًا.'}</span></div>}
         <div className="form-actions"><span className="step-count">معلومات البطاقة محفوظة</span><div className="answer-actions"><button type="button" className="button-secondary" onClick={() => { const next = nextMissing(fields); if (next < 0) { setEditingFields(true); return; } setStep(next); setGuided(true); setLocation(`/draft/${id}?guided=1`); }} data-testid="button-continue-documentation"><Pencil aria-hidden="true" /> استكمل الحقول</button></div></div>
         {canSubmit ? <section className="consent-panel"><span className="eyebrow">قبل الإرسال للمراجعة</span><h2>موافقتان منفصلتان</h2><label className="consent-row"><input type="checkbox" checked={consentPublish} onChange={(event) => setConsentPublish(event.target.checked)} data-testid="check-consent-publish" /><span><strong>أوافق على النشر بعد الاعتماد</strong><small>لن تصبح الرواية عامة قبل اعتماد فريق المراجعة.</small></span></label><fieldset className="attribution-choice"><legend>كيف تود أن تُنسب الرواية؟</legend><label className="consent-row"><input type="radio" name={`attribution-${id}`} checked={consentAttribution === true} onChange={() => setConsentAttribution(true)} data-testid="radio-consent-attribution-name" /><span><strong>أوافق على إظهار الاسم الذي أدخلته</strong></span></label><label className="consent-row"><input type="radio" name={`attribution-${id}`} checked={consentAttribution === false} onChange={() => setConsentAttribution(false)} data-testid="radio-consent-attribution-anonymous" /><span><strong>أوافق على النشر دون إظهار اسمي</strong><small>ستظهر الرواية باسم «راوٍ غير منسوب». راجع القصة أيضًا حتى لا تتضمن اسمك داخل نصها.</small></span></label></fieldset><button type="button" className="button-primary" onClick={submitDraft} disabled={submit.isPending} data-testid="button-submit-review">{submit.isPending ? 'جارٍ الإرسال…' : 'أرسل للمراجعة'} <ArrowLeft aria-hidden="true" /></button><p className="input-hint">الإرسال يغيّر الحالة إلى «بانتظار المراجعة» فقط؛ لا يمكنك اعتماد روايتك بنفسك.</p></section> : <div className="notice" data-testid="status-submission-locked"><LockKeyhole aria-hidden="true" /><span>لا يمكن تعديل أو إعادة إرسال هذه البطاقة من حالتها الحالية.</span></div>}

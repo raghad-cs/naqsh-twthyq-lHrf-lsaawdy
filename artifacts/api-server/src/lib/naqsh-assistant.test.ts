@@ -25,6 +25,7 @@ globalThis.fetch = async () => {
 const regions = [
   { slug: "riyadh", name: "الرياض" },
   { slug: "qassim", name: "القصيم" },
+  { slug: "eastern", name: "المنطقة الشرقية" },
 ];
 const originalText =
   "أسمي هذه الحرفة نسج السلال. أستخدم سعف النخيل ومقصًا. أقص السعف ثم أضفره في الرياض.";
@@ -49,6 +50,49 @@ function completion(data: unknown, finishReason = "stop", refusal: string | null
     }],
   };
 }
+
+test("an explicitly mentioned Al-Ahsa locality links to Eastern without changing the original story", () => {
+  const story = "أبي أوثق حرفة صناعة الخوص في الأحساء. يستخدمون أوراق النخيل لصناعة السلال وسفرة الطعام. يجهزون الخوص وينقعونه بالماء عشان يلين، وبعدها يجدلونه ويشكلونه حسب القطعة المطلوبة";
+  const current = normalizedNaqshFields({ story });
+  const merged = mergeAssistantFields(current, output({
+    craftName: "صناعة الخوص", locality: "الأحساء", materials: "أوراق النخيل",
+    uses: "صناعة السلال وسفرة الطعام",
+    steps: "تجهيز الخوص ونقعه بالماء حتى يلين، ثم جدله وتشكيله حسب القطعة المطلوبة",
+  }).fields, regions);
+  assert.equal(merged.locality, "الأحساء");
+  assert.equal(merged.region, "المنطقة الشرقية");
+  assert.equal(merged.adminRegionSlug, "eastern");
+  assert.equal(merged.materials, "أوراق النخيل");
+  assert.equal(merged.story, story);
+  const next = selectAssistantQuestion(merged, { questionKey: "tools", question: "ما الأدوات المستخدمة؟" });
+  assert.equal(next.questionKey, "tools");
+  assert.equal(next.finished, false);
+});
+
+test("Al-Ahsa mapping is not inferred from a craft name or used to overwrite an explicit region", () => {
+  const craftOnly = mergeAssistantFields(blank(), output({ craftName: "خوص الأحساء" }).fields, regions);
+  assert.equal(craftOnly.adminRegionSlug, null);
+  const explicit = normalizedNaqshFields({ region: "الرياض", adminRegionSlug: "riyadh" });
+  const merged = mergeAssistantFields(explicit, output({ locality: "الأحساء" }).fields, regions);
+  assert.equal(merged.adminRegionSlug, "riyadh");
+  assert.equal(merged.region, "الرياض");
+});
+
+test("regression: Al-Ahsa returned in region is moved to locality and never re-asked as an administrative area", () => {
+  const merged = mergeAssistantFields(blank(), output({
+    craftName: "حرفة صناعة الخوص", region: "الأحساء",
+    materials: "أوراق النخيل", uses: "السلال وسفرة الطعام",
+    steps: "تجهيز الخوص ونقعه بالماء ثم جدله وتشكيله",
+  }).fields, regions);
+  assert.equal(merged.locality, "الأحساء");
+  assert.equal(merged.region, "المنطقة الشرقية");
+  assert.equal(merged.adminRegionSlug, "eastern");
+  const next = selectAssistantQuestion(merged, {
+    questionKey: "adminRegionSlug", question: "في أي منطقة إدارية عرفت هذه الحرفة؟",
+  });
+  assert.equal(next.questionKey, "tools");
+  assert.equal(next.question, questionPrompts.tools);
+});
 
 test("initial request sends the original once and omits empty fields from known facts", () => {
   const currentFields = { ...blank(), tools: "غير موثّق" };
@@ -293,8 +337,8 @@ test("a saved follow-up answer advances even if the model repeats its old questi
     saveFields: async (fields) => structuredClone(fields),
   });
   assert.equal(response.fields.locality, "غير موثّق");
-  assert.equal(response.questionKey, "knowledgeHolderName");
-  assert.equal(response.question, questionPrompts.knowledgeHolderName);
+  assert.equal(response.questionKey, "tools");
+  assert.equal(response.question, questionPrompts.tools);
   assert.equal(response.fields.story, originalText);
 });
 
