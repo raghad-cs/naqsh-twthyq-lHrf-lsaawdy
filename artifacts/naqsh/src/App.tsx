@@ -11,7 +11,7 @@ import {
   useCreateNaqshInstitutionInterest, useListNaqshInstitutionInterests,
   useSubmitNaqshDraft, useUpdateNaqshDraft,
 } from '@workspace/api-client-react';
-import type { NaqshCraft, NaqshCraftInput, NaqshDraft, NaqshDraftFields, NaqshDraftInput, NaqshReviewInput, NaqshInstitutionInterestInput } from '@workspace/api-client-react';
+import type { NaqshCraft, NaqshCraftInput, NaqshDraft, NaqshDraftFields, NaqshDraftInput, NaqshReviewInput, NaqshInstitutionInterestInput, NaqshAssistantOutput } from '@workspace/api-client-react';
 import {
   ArrowLeft, ArrowRight, ChartColumn, Check, CheckCircle2, ChevronLeft, CircleAlert, Clock3,
   FileText, Hand, Info, ListChecks, LockKeyhole, Mail, MapPin, MapPinned, Pencil, RefreshCw,
@@ -680,9 +680,23 @@ function DraftPage() {
     }
   }, [draft, id, guidedInitial]);
   const save = (nextFields: NaqshDraftFields, nextOriginal: string, done?: () => void) => {
+    if (askAssistant.isPending) { setError('انتظر اكتمال معالجة المساعد قبل حفظ تعديل آخر.'); return; }
     setError(''); setMessage('');
     if (draft && draft.originalText === nextOriginal && JSON.stringify(draft.fields) === JSON.stringify(nextFields)) { setMessage('معلومات البطاقة محفوظة.'); done?.(); return; }
     update.mutate({ id, data: { originalText: nextOriginal, fields: nextFields } }, { onSuccess: (saved) => { qc.setQueryData(getGetNaqshDraftQueryKey(id), saved); setFields({ ...EMPTY_FIELDS, ...saved.fields }); setOriginalText(saved.originalText); setMessage('حُفظت التغييرات على الخادم.'); done?.(); }, onError: () => setError('تعذر حفظ التغييرات. بقيت مدخلاتك ظاهرة؛ أعد المحاولة.') });
+  };
+  const adoptAssistantFields = (result: NaqshAssistantOutput) => {
+    const returnedFields = { ...EMPTY_FIELDS, ...result.fields };
+    // The assistant endpoint already committed these fields. Do not PATCH a
+    // second time with this component's potentially older originalText.
+    qc.setQueryData<NaqshDraft>(getGetNaqshDraftQueryKey(id), (cached) => {
+      const current = cached || draft;
+      return current ? { ...current, fields: returnedFields } : current;
+    });
+    setFields(returnedFields);
+    setError('');
+    setMessage('معلومات البطاقة محفوظة على الخادم.');
+    return returnedFields;
   };
   const saveAnswer = (value: string, finish = false, unknown = false) => {
     if (!finish && !unknown && !value.trim()) { setError('اكتب إجابتك، أو اختر «لا أعرف».'); return; }
@@ -704,6 +718,7 @@ function DraftPage() {
     save(normalized, originalText, () => { if (complete) { setGuided(false); setLocation(`/draft/${id}`); } else setStep(next); });
   };
   const requestAssistantQuestion = (unknown = false) => {
+    if (askAssistant.isPending || update.isPending) return;
     if (!activeQuestion || assistantStatus.data?.status !== 'ready') return;
     if (!assistantConsent) { setError('وافق على إرسال إجاباتك للمساعد قبل المتابعة.'); return; }
     if (!unknown && !value.trim()) { setError('اكتب إجابتك، أو اختر «لا أعرف».'); return; }
@@ -713,25 +728,22 @@ function DraftPage() {
       : value.trim();
     askAssistant.mutate({ data: { draftId: id, currentQuestionKey: activeQuestion.key, answer, unknown, consentToProcess: true } }, {
       onSuccess: (result) => {
-        const returnedFields = { ...EMPTY_FIELDS, ...result.fields };
+        const returnedFields = adoptAssistantFields(result);
         const returnedIndex = result.questionKey ? QUESTIONS.findIndex((item) => item.key === result.questionKey) : -1;
         const nextIndex = returnedIndex >= 0 ? returnedIndex : nextMissing(returnedFields);
         setAssistantMode(true);
-        setFields(returnedFields);
-        save(returnedFields, originalText, () => {
-          if (result.finished || (nextIndex < 0 && !result.question)) {
-            setGuided(false);
-            setLocation(`/draft/${id}?smart=1`);
-          } else if (nextIndex >= 0) {
-            setStep(nextIndex);
-            setAssistantPrompt(result.question || '');
-            setGuided(true);
-            setLocation(`/draft/${id}?guided=1&smart=1`);
-          } else {
-            setGuided(false);
-            setLocation(`/draft/${id}?smart=1`);
-          }
-        });
+        if (result.finished || (nextIndex < 0 && !result.question)) {
+          setGuided(false);
+          setLocation(`/draft/${id}?smart=1`);
+        } else if (nextIndex >= 0) {
+          setStep(nextIndex);
+          setAssistantPrompt(result.question || '');
+          setGuided(true);
+          setLocation(`/draft/${id}?guided=1&smart=1`);
+        } else {
+          setGuided(false);
+          setLocation(`/draft/${id}?smart=1`);
+        }
       },
       onError: (requestError) => {
         const status = (requestError as { status?: number }).status;
@@ -739,49 +751,50 @@ function DraftPage() {
         setAssistantConsent(false);
         setLocation(`/draft/${id}?guided=1`);
         setError(status === 429
-          ? 'وصلت إلى الحد المؤقت لطلبات المساعد. حُفظت إجابتك، ويمكنك متابعة التوثيق يدويًا أو المحاولة لاحقًا.'
-          : 'تعذر الحصول على سؤال متابعة. حُفظت إجابتك؛ يمكنك متابعة التوثيق يدويًا.');
+          ? 'وصلت إلى الحد المؤقت لطلبات المساعد. يمكنك متابعة التوثيق يدويًا.'
+          : 'تعذر إكمال المساعد. إجابتك ما زالت ظاهرة؛ يمكنك متابعة التوثيق يدويًا.');
       },
     });
   };
   const saveAllFields = () => save(fields, originalText, () => setEditingFields(false));
   const submitDraft = () => {
+    if (askAssistant.isPending || update.isPending) { setError('انتظر اكتمال المعالجة والحفظ قبل الإرسال.'); return; }
     if (!consentPublish || consentAttribution === null) { setError('وافق على النشر، واختر بشكل منفصل إظهار اسمك أو إخفاءه.'); return; }
     if (!fields.story.trim() || fields.story.trim() === UNKNOWN) { setError('اكتب القصة أو أضفها من النص الأصلي قبل الإرسال.'); return; }
     submit.mutate({ id, data: { consentToPublish: consentPublish, consentToAttribution: consentAttribution } }, { onSuccess: (saved) => { qc.setQueryData(getGetNaqshDraftQueryKey(id), saved); setMessage(`أُرسلت البطاقة بانتظار المراجعة. الرقم المرجعي: ${saved.referenceCode || 'غير متاح'}`); setError(''); }, onError: () => setError('تعذر إرسال البطاقة للمراجعة. أعد المحاولة.') });
   };
   const requestInitialAssistantQuestion = () => {
-    if (assistantStatus.data?.status !== 'ready' || askAssistant.isPending) return;
+    if (assistantStatus.data?.status !== 'ready' || askAssistant.isPending || update.isPending) return;
     if (!assistantConsent) { setError('وافق على إرسال نص الحكاية للمساعد قبل الاستخراج.'); return; }
     if (!draft?.originalText.trim()) { setError('أضف نص الحكاية أولًا قبل طلب الاستخراج.'); return; }
-    if (editingOriginal) { setError('احفظ تعديل النص الأصلي قبل طلب الاستخراج.'); return; }
+    if (editingOriginal || editingFields || originalText !== draft.originalText || JSON.stringify(fields) !== JSON.stringify(draft.fields)) { setError('احفظ تعديلات النص والحقول قبل طلب الاستخراج.'); return; }
     askAssistant.mutate({ data: { draftId: id, currentQuestionKey: null, answer: '', unknown: false, consentToProcess: true } }, {
       onSuccess: (result) => {
-        const returnedFields = { ...EMPTY_FIELDS, ...result.fields };
+        adoptAssistantFields(result);
         const nextIndex = result.questionKey ? QUESTIONS.findIndex((item) => item.key === result.questionKey) : -1;
         setAssistantMode(true);
-        setFields(returnedFields);
-        save(returnedFields, originalText, () => {
-          if (result.finished || nextIndex < 0) {
-            setGuided(false);
-            setLocation(`/draft/${id}?smart=1`);
-          } else {
-            setStep(nextIndex);
-            setAssistantPrompt(result.question || '');
-            setGuided(true);
-            setLocation(`/draft/${id}?guided=1&smart=1`);
-          }
-        });
+        if (result.finished || nextIndex < 0) {
+          setGuided(false);
+          setLocation(`/draft/${id}?smart=1`);
+        } else {
+          setStep(nextIndex);
+          setAssistantPrompt(result.question || '');
+          setGuided(true);
+          setLocation(`/draft/${id}?guided=1&smart=1`);
+        }
       },
       onError: (requestError) => {
-        const status = (requestError as { status?: number }).status;
-        setError(status === 429
+        const serviceError = requestError as { status?: number; data?: { error?: unknown } };
+        setError(serviceError.status === 429
           ? 'وصلت إلى الحد المؤقت لطلبات المساعد. بقيت البطاقة كما هي؛ يمكنك استكمالها يدويًا والمحاولة لاحقًا.'
-          : 'تعذّر الحصول على سؤال متابعة. بقي النص والبطاقة كما هما.');
+          : typeof serviceError.data?.error === 'string'
+            ? serviceError.data.error
+            : 'تعذّر الاستخلاص. بقي النص والبطاقة كما هما؛ يمكنك استكمالهما يدويًا.');
       },
     });
   };
   const appendDraftTranscript = (text: string) => {
+    if (askAssistant.isPending || update.isPending) { setError('انتظر اكتمال المعالجة والحفظ قبل إضافة نص التسجيل.'); return false; }
     const updatedText = originalText.trim() ? `${originalText.trim()}\n${text}` : text;
     if (updatedText.length > 12000) { setError('تجاوز النص الأصلي حد ١٢٬٠٠٠ حرف؛ اختصره قبل إضافة نص التسجيل.'); return false; }
     setOriginalText(updatedText);
@@ -822,8 +835,8 @@ function DraftPage() {
       <>
         <StorySummary fields={fields} />
         <div className="small-meta"><span><Clock3 aria-hidden="true" /> أُنشئت: {formatDate(draft.createdAt)}</span><span><Save aria-hidden="true" /> آخر حفظ: {formatDate(draft.updatedAt)}</span></div>
-        <div className="review-card"><div className="review-header"><h3>بطاقة الرواية</h3><button type="button" className="button-secondary" onClick={() => setEditingFields((v) => !v)} data-testid="button-edit-fields"><Pencil aria-hidden="true" /> {editingFields ? 'إغلاق التعديل' : 'تعديل الحقول'}</button></div><div className="review-body">
-          <div className="editor-title"><h2>النص الأصلي</h2><button type="button" className="button-quiet" onClick={() => { setEditingOriginal((v) => !v); setOriginalText(draft.originalText); }} data-testid="button-toggle-original-edit"><Pencil aria-hidden="true" /> {editingOriginal ? 'إغلاق التعديل' : 'تعديل النص'}</button></div>
+        <div className="review-card"><div className="review-header"><h3>بطاقة الرواية</h3><button type="button" className="button-secondary" disabled={askAssistant.isPending} onClick={() => setEditingFields((v) => !v)} data-testid="button-edit-fields"><Pencil aria-hidden="true" /> {editingFields ? 'إغلاق التعديل' : 'تعديل الحقول'}</button></div><div className="review-body">
+          <div className="editor-title"><h2>النص الأصلي</h2><button type="button" className="button-quiet" disabled={askAssistant.isPending} onClick={() => { setEditingOriginal((v) => !v); setOriginalText(draft.originalText); }} data-testid="button-toggle-original-edit"><Pencil aria-hidden="true" /> {editingOriginal ? 'إغلاق التعديل' : 'تعديل النص'}</button></div>
           {editingOriginal ? <div className="original-edit"><label className="field-label" htmlFor="edit-original-text">النص كما تود حفظه</label><textarea id="edit-original-text" className="text-area" maxLength={12000} value={originalText} onChange={(e) => setOriginalText(e.target.value)} data-testid="input-edit-original" /><button type="button" className="button-primary" onClick={() => save(fields, originalText, () => setEditingOriginal(false))} data-testid="button-save-original-edit"><Save aria-hidden="true" /> احفظ النص الأصلي</button></div> : <div className="review-original" data-testid="text-original-review">{draft.originalText || 'لا يوجد نص محفوظ.'}</div>}
           <AudioCapture storageKey={`draft-${id}`} isReady={transcription.data?.status === 'ready'} statusLoading={transcription.isLoading} statusError={transcription.isError} onTranscript={appendDraftTranscript} />
            <h2 className="subsection-title">حقول الرواية</h2>{editingFields ? <><div className="review-grid">{QUESTIONS.map(({ key, title, multiline }) => <label className="review-item review-edit-item" key={key} data-testid={`field-review-${key}`}><span>{title}</span>{key === 'craftName' ? <input className="text-input" list="craft-name-options" value={fields.craftName === UNKNOWN ? '' : fields.craftName} maxLength={160} onChange={(event) => setFields((current) => ({ ...current, craftName: event.target.value }))} data-testid={`input-edit-${key}`} /> : key === 'adminRegionSlug' ? <select className="select-input" value={fields.adminRegionSlug || ''} onChange={(event) => { const selected = regionQuery.data?.find((region) => region.slug === event.target.value); setFields((current) => ({ ...current, adminRegionSlug: selected?.slug || null, region: selected?.name || '' })); }} data-testid={`input-edit-${key}`}><option value="">غير موثّق</option>{(regionQuery.data || []).map((region) => <option value={region.slug} key={region.slug}>{region.name}</option>)}</select> : multiline ? <textarea className="text-area" maxLength={key === 'steps' ? 4000 : key === 'story' ? 8000 : 2000} value={(fields[key] ?? '') === UNKNOWN ? '' : fields[key] ?? ''} onChange={(event) => setFields((current) => ({ ...current, [key]: event.target.value }))} data-testid={`input-edit-${key}`} /> : <input className="text-input" maxLength={key === 'locality' ? 120 : key === 'storytellerName' || key === 'knowledgeHolderName' ? 160 : 2000} value={(fields[key] ?? '') === UNKNOWN ? '' : fields[key] ?? ''} onChange={(event) => setFields((current) => ({ ...current, [key]: event.target.value }))} data-testid={`input-edit-${key}`} />}</label>)}</div><div className="form-actions"><span className="step-count">النص والحقول منفصلان</span><button type="button" className="button-primary" onClick={saveAllFields} disabled={update.isPending} data-testid="button-save-fields"><Save aria-hidden="true" /> احفظ الحقول</button></div></> : <div className="review-grid">{QUESTIONS.map(({ key, title }) => <div className="review-item" key={key} data-testid={`field-review-${key}`}><span>{title}</span><strong>{key === 'adminRegionSlug' ? draft.fields.region || UNKNOWN : draft.fields[key] || UNKNOWN}</strong></div>)}</div>}

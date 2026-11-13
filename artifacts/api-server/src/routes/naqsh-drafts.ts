@@ -31,6 +31,15 @@ import {
   normalizedNaqshFields,
   toNaqshDraftResponse,
 } from "../lib/naqsh-response";
+import {
+  AssistantResponseError,
+  assistantFieldIsAnswered,
+  questionKeys,
+} from "../lib/naqsh-assistant";
+import {
+  AssistantDraftConflictError,
+  runAssistantTurn,
+} from "../lib/naqsh-assistant-turn";
 
 const router: IRouter = Router();
 const UNKNOWN = "غير موثّق";
@@ -40,45 +49,6 @@ const execFileAsync = promisify(execFile);
 const audioRequestsInFlight = new Set<string>();
 const assistantRequestsInFlight = new Set<string>();
 
-const questionKeys = [
-  "craftName",
-  "adminRegionSlug",
-  "locality",
-  "knowledgeHolderName",
-  "tools",
-  "materials",
-  "steps",
-  "uses",
-  "story",
-  "storytellerName",
-] as const;
-
-const questionLabels: Record<(typeof questionKeys)[number], string> = {
-  craftName: "اسم الحرفة",
-  adminRegionSlug: "المنطقة",
-  locality: "المدينة أو القرية",
-  knowledgeHolderName: "صاحب المعرفة",
-  tools: "الأدوات",
-  materials: "الخامات",
-  steps: "خطوات العمل",
-  uses: "الاستخدامات",
-  story: "القصة",
-  storytellerName: "اسم الراوي",
-};
-
-const questionPrompts: Record<(typeof questionKeys)[number], string> = {
-  craftName: "ما اسم الحرفة التي تعرفها؟",
-  adminRegionSlug: "في أي منطقة إدارية عرفت هذه الحرفة؟",
-  locality: "هل تتذكر اسم مدينة أو قرية ارتبطت بهذه الحرفة؟",
-  knowledgeHolderName: "ممن تعلمت هذه الحرفة، إن كنت تتذكر؟",
-  tools: "ما الأدوات التي تتذكر استخدامها؟",
-  materials: "ما الخامات التي كانت تدخل في العمل؟",
-  steps: "كيف كانت تتم الحرفة خطوةً خطوة؟",
-  uses: "فيما كانت تُستخدم المنتجات؟",
-  story: "هل ترتبط الحرفة بذكرى أو حكاية تود حفظها؟",
-  storytellerName: "ما الاسم الذي توافق على ظهوره بوصفك الراوي؟",
-};
-
 const assistantInputSchema = z
   .object({
     draftId: z.string().uuid(),
@@ -86,15 +56,6 @@ const assistantInputSchema = z
     answer: z.string().max(4000),
     unknown: z.boolean(),
     consentToProcess: z.boolean(),
-  })
-  .strict();
-
-const assistantOutputSchema = z
-  .object({
-    fields: naqshDraftFieldsSchema.partial(),
-    questionKey: z.enum(questionKeys).nullable(),
-    question: z.string().max(300).nullable(),
-    finished: z.boolean(),
   })
   .strict();
 
@@ -153,20 +114,6 @@ function serviceStatus(
 
 function isStoredField(value: string) {
   return value.trim().length > 0 && value.trim() !== UNKNOWN;
-}
-
-function hasUserValue(value: unknown) {
-  return typeof value === "string" && value.trim().length > 0;
-}
-
-function assistantFieldIsAnswered(
-  fields: ReturnType<typeof normalizedNaqshFields>,
-  key: (typeof questionKeys)[number],
-) {
-  if (key === "adminRegionSlug") {
-    return Boolean(fields.adminRegionSlug) || fields.region.trim() === UNKNOWN;
-  }
-  return hasUserValue(fields[key]);
 }
 
 function referenceCode() {
@@ -534,13 +481,6 @@ router.post("/naqsh/assistant/next-question", async (req, res): Promise<void> =>
     }
 
     const firstQuestion = parsed.data.currentQuestionKey === null;
-    const sourceForModel = firstQuestion
-      ? draft.originalText.slice(0, 12000)
-      : parsed.data.answer.trim().slice(0, 4000);
-    const allowedKeys = questionKeys.filter(
-      (key) => !assistantFieldIsAnswered(current, key),
-    );
-
     if (!allowNaqshAssistant(userId)) {
       res.status(429).json({
         error: "وصلت إلى الحد المؤقت لطلبات المساعد. يمكنك متابعة التوثيق يدويًا والمحاولة لاحقًا.",
@@ -548,112 +488,56 @@ router.post("/naqsh/assistant/next-question", async (req, res): Promise<void> =>
       return;
     }
 
+    const regions = await db
+      .select({ slug: naqshRegionsTable.slug, name: naqshRegionsTable.name })
+      .from(naqshRegionsTable)
+      .orderBy(asc(naqshRegionsTable.sortOrder));
     const { openai } = await import("@workspace/integrations-openai-ai-server");
-    const completion = await openai.chat.completions.create({
-      model: "gpt-5-nano",
-      reasoning_effort: "minimal",
-      max_completion_tokens: 1600,
-      response_format: { type: "json_object" },
-      messages: [
-        {
-          role: "system",
-          content:
-            "أنت مساعد توثيق للحرف السعودية. استخدم العربية البسيطة. استخرج فقط ما قاله المشارك صراحةً في النص أو الإجابة الجديدة. لا تستخدم معرفتك العامة ولا معلومات المكتبة. لا تختلق أسماء أو مناطق أو أدوات أو خطوات أو ذكريات. لا تصحح المصطلحات المحلية؛ إذا غمض مصطلح فاسأل عنه. لا تغيّر أي قيمة موجودة. أعد تحت fields الحقول الفارغة التي استخرجتها من كلام المشارك فقط، واحذف بقية الحقول من هذا الكائن. لا تُعد النص الأصلي ولا تُلخّصه. اختر سؤال متابعة واحدًا فقط عن حقل ما زال ناقصًا بعد الاستخلاص من الحقول المسموح بها، أو أعد null إن انتهت. السؤال قصير وغير مكرر. أخرج JSON فقط بالمفاتيح fields وquestionKey وquestion وfinished.",
-        },
-        {
-          role: "user",
-          content: JSON.stringify({
-            originalStory: firstQuestion ? sourceForModel : "",
-            answer: firstQuestion ? "" : sourceForModel,
-            currentFields: current,
-            allowedQuestionKeys: allowedKeys.map((key) => ({
-              key,
-              label: questionLabels[key],
-              samplePrompt: questionPrompts[key],
-            })),
-            regionSlugs: (await db
-              .select({ slug: naqshRegionsTable.slug, name: naqshRegionsTable.name })
-              .from(naqshRegionsTable)
-              .orderBy(asc(naqshRegionsTable.sortOrder))),
-          }),
-        },
-      ],
+    const result = await runAssistantTurn({
+        originalText: draft.originalText,
+        answer: parsed.data.answer,
+        firstQuestion,
+        currentFields: current,
+        regions,
+    }, {
+      complete: (request) => openai.chat.completions.create({
+        model: "gpt-5-nano",
+        reasoning_effort: "minimal",
+        max_completion_tokens: 1600,
+        ...request,
+      }),
+      saveFields: async (fields) => {
+        const [saved] = await db
+          .update(naqshDraftsTable)
+          .set({ fields: naqshDraftFieldsSchema.parse(fields), updatedAt: new Date() })
+          .where(
+            and(
+              eq(naqshDraftsTable.id, draft.id),
+              eq(naqshDraftsTable.ownerUserId, userId),
+              inArray(naqshDraftsTable.status, ["draft", "needs_changes"]),
+            ),
+          )
+          .returning();
+        return saved ? normalizedNaqshFields(saved.fields) : null;
+      },
+      onDiagnostic: (event) => req.log.info(event, "Naqsh assistant turn"),
     });
-
-    const content = completion.choices[0]?.message.content;
-    if (!content) {
-      console.warn("Naqsh assistant response rejected", {
-        reason: "empty_content",
-        finishReason: completion.choices[0]?.finish_reason,
-        completionTokens: completion.usage?.completion_tokens,
-      });
-      res.status(502).json({ error: "لم يصل رد صالح. بقيت معلومات البطاقة كما هي." });
-      return;
-    }
-
-    const output = assistantOutputSchema.safeParse(JSON.parse(content));
-    if (!output.success) {
-      console.warn("Naqsh assistant response rejected", {
-        reason: "invalid_fields",
-        finishReason: completion.choices[0]?.finish_reason,
-        issuePaths: output.error.issues.map((issue) => issue.path.join(".")),
-      });
-      res.status(502).json({ error: "لم يصل رد صالح. بقيت معلومات البطاقة كما هي." });
-      return;
-    }
-
-    const merged = { ...current };
-    for (const key of questionKeys) {
-      const existingValue = current[key];
-      const suggestedValue = output.data.fields[key];
-      if (!hasUserValue(existingValue) && hasUserValue(suggestedValue)) {
-        merged[key] = suggestedValue as never;
-      }
-    }
-    if (merged.adminRegionSlug) {
-      const [validRegion] = await db
-        .select({ slug: naqshRegionsTable.slug })
-        .from(naqshRegionsTable)
-        .where(eq(naqshRegionsTable.slug, merged.adminRegionSlug))
-        .limit(1);
-      if (!validRegion) merged.adminRegionSlug = null;
-    }
-
-    const [saved] = await db
-      .update(naqshDraftsTable)
-      .set({ fields: merged, updatedAt: new Date() })
-      .where(
-        and(
-          eq(naqshDraftsTable.id, draft.id),
-          eq(naqshDraftsTable.ownerUserId, userId),
-          inArray(naqshDraftsTable.status, ["draft", "needs_changes"]),
-        ),
-      )
-      .returning();
-
-    if (!saved) {
+    res.json(result);
+  } catch (error) {
+    if (error instanceof AssistantDraftConflictError) {
       res.status(409).json({ error: "تغيّرت حالة بطاقة التوثيق. أعيدي فتحها قبل المتابعة." });
       return;
     }
-
-    const remainingMissing = questionKeys.filter(
-      (key) => !assistantFieldIsAnswered(merged, key),
-    );
-    const modelQuestionKey = output.data.questionKey;
-    const useModelQuestion =
-      modelQuestionKey !== null && remainingMissing.includes(modelQuestionKey);
-    const nextQuestionKey = useModelQuestion
-      ? modelQuestionKey
-      : remainingMissing[0] ?? null;
-    res.json({
-      fields: normalizedNaqshFields(saved.fields),
-      questionKey: nextQuestionKey,
-      question: nextQuestionKey
-        ? (useModelQuestion && output.data.question) || questionPrompts[nextQuestionKey]
-        : null,
-      finished: nextQuestionKey === null,
-    });
-  } catch {
+    if (error instanceof AssistantResponseError) {
+      req.log.warn({ reason: error.reason, issuePaths: error.issuePaths }, "Naqsh assistant response rejected");
+      res.status(502).json({ error: error.reason === "no_extracted_fields"
+        ? "لم يستخلص المساعد معلومات جديدة قابلة للإضافة من النص. بقيت القصة والحقول محفوظة؛ يمكنك استكمال البطاقة يدويًا."
+        : "لم يصل رد صالح. بقيت معلومات البطاقة كما هي." });
+      return;
+    }
+    const providerStatus = error && typeof error === "object" && "status" in error
+      && typeof error.status === "number" ? error.status : undefined;
+    req.log.warn({ providerStatus }, "Naqsh assistant request failed");
     res.status(502).json({ error: "تعذّر الاتصال بخدمة المساعد. لم تتغير القصة الأصلية." });
   } finally {
     assistantRequestsInFlight.delete(lockKey);
