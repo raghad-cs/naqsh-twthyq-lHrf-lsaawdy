@@ -18,6 +18,10 @@ const ADMIN_ATTEMPT_WINDOW_MS = 15 * 60 * 1000;
 const ADMIN_MAX_ATTEMPTS = 5;
 const DRAFT_CREATE_WINDOW_MS = 60 * 60 * 1000;
 const DRAFT_CREATE_MAX = 10;
+const NAQSH_ASSISTANT_WINDOW_MS = 60 * 60 * 1000;
+const NAQSH_ASSISTANT_MAX = 12;
+const NAQSH_TRANSCRIPTION_WINDOW_MS = 60 * 60 * 1000;
+const NAQSH_TRANSCRIPTION_MAX = 5;
 const SUBMIT_WINDOW_MS = 15 * 60 * 1000;
 const SUBMIT_MAX = 3;
 
@@ -323,6 +327,22 @@ export function allowDraftCreate(sessionId: string) {
 
 export function allowDraftSubmit(sessionId: string) {
   return consumeActionLimit(`draft-submit:${sessionId}`, SUBMIT_MAX, SUBMIT_WINDOW_MS);
+}
+
+export function allowNaqshAssistant(sessionId: string) {
+  return consumeActionLimit(
+    `naqsh-assistant:${sessionId}`,
+    NAQSH_ASSISTANT_MAX,
+    NAQSH_ASSISTANT_WINDOW_MS,
+  );
+}
+
+export function allowNaqshTranscription(sessionId: string) {
+  return consumeActionLimit(
+    `naqsh-transcription:${sessionId}`,
+    NAQSH_TRANSCRIPTION_MAX,
+    NAQSH_TRANSCRIPTION_WINDOW_MS,
+  );
 }
 
 export function requireNaqshUser(req: Request, res: Response): string | null {

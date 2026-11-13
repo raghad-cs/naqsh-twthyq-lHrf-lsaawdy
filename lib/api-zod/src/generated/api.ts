@@ -891,7 +891,8 @@ export const GetNaqshNextQuestionBody = zod.object({
   "draftId": zod.string().uuid(),
   "currentQuestionKey": zod.string().nullable(),
   "answer": zod.string().max(getNaqshNextQuestionBodyAnswerMax),
-  "unknown": zod.boolean()
+  "unknown": zod.boolean(),
+  "consentToProcess": zod.boolean()
 })
 
 export const getNaqshNextQuestionResponseFieldsCraftNameMax = 160;
@@ -952,7 +953,8 @@ export const GetNaqshTranscriptionStatusResponse = zod.object({
  * @summary Transcribe a stopped recording or supported audio file
  */
 export const TranscribeNaqshAudioBody = zod.object({
-  "audio": zod.instanceof(Blob)
+  "audio": zod.instanceof(Blob),
+  "consentToTranscribe": zod.boolean()
 })
 
 export const TranscribeNaqshAudioResponse = zod.object({

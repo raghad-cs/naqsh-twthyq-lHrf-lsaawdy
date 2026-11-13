@@ -2201,6 +2201,7 @@ export const getTranscribeNaqshAudioUrl = () => {
 export const transcribeNaqshAudio = async (naqshTranscriptionInput: NaqshTranscriptionInput, options?: Parameters<typeof customFetch>[1]): Promise<NaqshTranscriptionOutput> => {
     const formData = new FormData();
 formData.append(`audio`, naqshTranscriptionInput.audio);
+formData.append(`consentToTranscribe`, naqshTranscriptionInput.consentToTranscribe.toString())
 
   return customFetch<NaqshTranscriptionOutput>(getTranscribeNaqshAudioUrl(),
   {

@@ -454,6 +454,8 @@ paths:
                 $ref: "#/components/schemas/NaqshAssistantOutput"
         "401":
           description: Guest session required
+        "429":
+          description: Per-session assistant request limit reached
         "503":
           description: Assistant is not enabled
   /naqsh/transcription/status:
@@ -497,6 +499,8 @@ paths:
           description: Audio exceeds 25 MB
         "422":
           description: Audio duration could not be verified or exceeds two minutes
+        "429":
+          description: Per-session transcription request limit reached
         "503":
           description: Transcription is not enabled
 components:
@@ -884,7 +888,9 @@ components:
           maxLength: 4000
         unknown:
           type: boolean
-      required: [draftId, currentQuestionKey, answer, unknown]
+        consentToProcess:
+          type: boolean
+      required: [draftId, currentQuestionKey, answer, unknown, consentToProcess]
     NaqshAssistantOutput:
       type: object
       properties:
@@ -903,7 +909,9 @@ components:
         audio:
           type: string
           format: binary
-      required: [audio]
+        consentToTranscribe:
+          type: boolean
+      required: [audio, consentToTranscribe]
     NaqshTranscriptionOutput:
       type: object
       properties:

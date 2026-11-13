@@ -255,6 +255,7 @@ export interface NaqshAssistantInput {
   /** @maxLength 4000 */
   answer: string;
   unknown: boolean;
+  consentToProcess: boolean;
 }
 
 export interface NaqshAssistantOutput {
@@ -268,6 +269,7 @@ export interface NaqshAssistantOutput {
 
 export interface NaqshTranscriptionInput {
   audio: Blob | File;
+  consentToTranscribe: boolean;
 }
 
 export interface NaqshTranscriptionOutput {

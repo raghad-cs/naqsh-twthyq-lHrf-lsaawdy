@@ -22,6 +22,8 @@ import {
 import {
   allowDraftCreate,
   allowDraftSubmit,
+  allowNaqshAssistant,
+  allowNaqshTranscription,
   requireNaqshAdmin,
   requireNaqshUser,
 } from "../lib/naqsh-auth";
@@ -83,6 +85,7 @@ const assistantInputSchema = z
     currentQuestionKey: z.enum(questionKeys).nullable(),
     answer: z.string().max(4000),
     unknown: z.boolean(),
+    consentToProcess: z.boolean(),
   })
   .strict();
 
@@ -97,7 +100,7 @@ const assistantOutputSchema = z
 
 const multerUpload = multer({
   storage: multer.memoryStorage(),
-  limits: { fileSize: MAX_AUDIO_BYTES, files: 1, fields: 0 },
+  limits: { fileSize: MAX_AUDIO_BYTES, files: 1, fields: 1 },
   fileFilter: (_req, file, callback) => {
     const supportedMime = [
       "audio/webm",
@@ -448,6 +451,10 @@ router.post("/naqsh/assistant/next-question", async (req, res): Promise<void> =>
     res.status(400).json({ error: "تعذّر فهم الإجابة. راجعيها ثم أعيدي المحاولة." });
     return;
   }
+  if (!parsed.data.consentToProcess) {
+    res.status(400).json({ error: "يلزم موافقتك قبل إرسال النص إلى المساعد." });
+    return;
+  }
 
   const lockKey = `${userId}:${parsed.data.draftId}`;
   if (assistantRequestsInFlight.has(lockKey)) {
@@ -497,22 +504,28 @@ router.post("/naqsh/assistant/next-question", async (req, res): Promise<void> =>
       }
     }
 
+    const [savedCurrent] = await db
+      .update(naqshDraftsTable)
+      .set({ fields: current, updatedAt: new Date() })
+      .where(
+        and(
+          eq(naqshDraftsTable.id, draft.id),
+          eq(naqshDraftsTable.ownerUserId, userId),
+          inArray(naqshDraftsTable.status, ["draft", "needs_changes"]),
+        ),
+      )
+      .returning();
+    if (!savedCurrent) {
+      res.status(409).json({ error: "تغيّرت حالة بطاقة التوثيق. أعيدي فتحها قبل المتابعة." });
+      return;
+    }
+
     const missing = questionKeys.filter(
       (key) => !assistantFieldIsAnswered(current, key),
     );
     if (missing.length === 0) {
-      const [saved] = await db
-        .update(naqshDraftsTable)
-        .set({ fields: current, updatedAt: new Date() })
-        .where(
-          and(
-            eq(naqshDraftsTable.id, draft.id),
-            eq(naqshDraftsTable.ownerUserId, userId),
-          ),
-        )
-        .returning();
       res.json({
-        fields: normalizedNaqshFields(saved?.fields ?? current),
+        fields: normalizedNaqshFields(savedCurrent.fields),
         questionKey: null,
         question: null,
         finished: true,
@@ -528,9 +541,16 @@ router.post("/naqsh/assistant/next-question", async (req, res): Promise<void> =>
       (key) => !assistantFieldIsAnswered(current, key),
     );
 
+    if (!allowNaqshAssistant(userId)) {
+      res.status(429).json({
+        error: "وصلت إلى الحد المؤقت لطلبات المساعد. يمكنك متابعة التوثيق يدويًا والمحاولة لاحقًا.",
+      });
+      return;
+    }
+
     const { openai } = await import("@workspace/integrations-openai-ai-server");
     const completion = await openai.chat.completions.create({
-      model: process.env.NAQSH_ASSISTANT_MODEL || "gpt-5-nano",
+      model: "gpt-5-nano",
       max_completion_tokens: 320,
       response_format: { type: "json_object" },
       messages: [
@@ -678,6 +698,18 @@ router.post("/naqsh/transcription", async (req, res): Promise<void> => {
       }
       if (durationSeconds > MAX_AUDIO_SECONDS) {
         res.status(422).json({ error: "مدة التسجيل تتجاوز دقيقتين. قصّري الملف قبل المحاولة." });
+        return;
+      }
+
+      if (req.body.consentToTranscribe !== "true") {
+        res.status(400).json({ error: "يلزم موافقتك قبل إرسال التسجيل للتحويل." });
+        return;
+      }
+
+      if (!allowNaqshTranscription(userId)) {
+        res.status(429).json({
+          error: "وصلت إلى الحد المؤقت لطلبات تحويل الصوت. بقي التسجيل محفوظًا؛ يمكنك المحاولة لاحقًا أو متابعة الكتابة.",
+        });
         return;
       }
 

@@ -13,4 +13,5 @@ export interface NaqshAssistantInput {
   /** @maxLength 4000 */
   answer: string;
   unknown: boolean;
+  consentToProcess: boolean;
 }

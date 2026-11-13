@@ -8,4 +8,5 @@
 
 export interface NaqshTranscriptionInput {
   audio: Blob | File;
+  consentToTranscribe: boolean;
 }
