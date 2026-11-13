@@ -8,3 +8,9 @@ Reviewed transcript text must enter the same assisted extraction journey as writ
 **Why:** The user explicitly required this journey after successful transcription had led directly to a card with unfilled information.
 
 **How to apply:** Preserve the original text, make unavailable/failed assistance explicit with a manual alternative and an intentional retry, and never trigger a paid retry merely on navigation or reload. Verify changed entry paths through the interface, not only through backend responses.
+
+After reviewed text enters questions, the original recording is a collapsed listening reference, not the main recording step. Opening or closing it must never trigger transcription or assistance, and replacing it requires confirmation without changing the source text or answers.
+
+**Why:** The user explicitly required a question-focused flow while retaining access to the existing recording and protecting it from accidental replacement.
+
+**How to apply:** Keep optional voice answers separate and small, and allow continuation from saved fields when assistant limits are reached instead of restarting transcription or extraction.

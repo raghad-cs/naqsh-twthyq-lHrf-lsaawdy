@@ -9,6 +9,12 @@ Live AI and transcription tests require explicit approval. Do not purchase credi
 
 **How to apply:** Keep writing and local browser recording available without paid processing. Limit an approved test to its stated scope, stop external requests on billing or balance errors, and report failed tests without claiming success or assuming their actual charge.
 
+Once the user has approved service activation, keep both assistant and transcription available during and after diagnostics unless the user requests otherwise. Do not disable them merely to bound an automated test.
+
+**Why:** The user repeatedly encountered disabled conversion after approving it and explicitly instructed that both services remain enabled after inspection.
+
+**How to apply:** Bound tests with request interception and explicit call counts, retain per-send consent and server request limits, and stop external calls on billing problems without changing billing or automatic reload.
+
 An HTTP success or valid model response alone does not establish successful extraction. Verify expected field values, their persistence and restoration, skipped known questions, and the unchanged original text.
 
 **Why:** The user explicitly rejected calling extraction fixed merely because the service returned a response.

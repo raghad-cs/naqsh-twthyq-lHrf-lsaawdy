@@ -8,6 +8,7 @@
     "build": "node ./build.mjs",
     "start": "node --enable-source-maps ./dist/index.mjs",
     "test:assistant": "esbuild src/lib/naqsh-assistant.test.ts --bundle --platform=node --format=esm --outfile=/tmp/naqsh-assistant.test.mjs && node --test /tmp/naqsh-assistant.test.mjs",
+    "test:assistant:limits": "esbuild src/lib/naqsh-assistant-guard.test.ts --bundle --platform=node --format=esm --outfile=/tmp/naqsh-assistant-guard.test.mjs && node --test /tmp/naqsh-assistant-guard.test.mjs",
     "test:assistant:db": "esbuild src/lib/naqsh-assistant.db.test.ts --bundle --platform=node --format=cjs --external:pg-native --outfile=/tmp/naqsh-assistant.db.test.cjs && node --test /tmp/naqsh-assistant.db.test.cjs",
     "test:audio": "esbuild src/lib/naqsh-audio.test.ts --bundle --platform=node --format=esm --outfile=/tmp/naqsh-audio.test.mjs && node --test /tmp/naqsh-audio.test.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit"

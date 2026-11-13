@@ -901,3 +901,18 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
   .audio-record-stage { min-height:175px; }
   .audio-record-button { min-height:130px; }
 }
+
+.audio-compact {
+  margin-block: 1rem;
+  padding: .65rem 1rem;
+  border: 1px solid var(--border, #ddd0bb);
+  border-radius: 14px;
+  background: #f4ecde;
+}
+.audio-compact-heading { display:flex; align-items:center; justify-content:space-between; gap:.75rem; }
+.audio-compact-heading .button-quiet { min-height:44px; }
+.audio-compact-content { padding-block-start:.75rem; }
+.audio-compact-content audio { display:block; width:100%; margin-block-end:.75rem; }
+.question-prompt { scroll-margin-top:105px; }
+.audio-answer { margin-block: .75rem; }
+.audio-answer audio { width:100%; display:block; margin-block:.75rem; }

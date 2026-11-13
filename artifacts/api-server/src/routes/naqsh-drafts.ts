@@ -17,7 +17,6 @@ import {
 import {
   allowDraftCreate,
   allowDraftSubmit,
-  allowNaqshAssistant,
   allowNaqshTranscription,
   requireNaqshAdmin,
   requireNaqshUser,
@@ -36,6 +35,7 @@ import {
   runAssistantTurn,
 } from "../lib/naqsh-assistant-turn";
 import { prepareNaqshAudio } from "../lib/naqsh-audio";
+import { AssistantBudget, AssistantTurnCache, assistantFingerprint } from "../lib/naqsh-assistant-guard";
 
 const router: IRouter = Router();
 const UNKNOWN = "غير موثّق";
@@ -43,6 +43,8 @@ const MAX_AUDIO_BYTES = 25 * 1024 * 1024;
 const MAX_AUDIO_SECONDS = 120;
 const audioRequestsInFlight = new Set<string>();
 const assistantRequestsInFlight = new Set<string>();
+const assistantBudget = new AssistantBudget();
+const assistantTurns = new AssistantTurnCache<Awaited<ReturnType<typeof runAssistantTurn>>>();
 
 const assistantInputSchema = z
   .object({
@@ -399,6 +401,12 @@ router.post("/naqsh/assistant/next-question", async (req, res): Promise<void> =>
     }
 
     const current = normalizedNaqshFields(draft.fields);
+    const requestFingerprint = assistantFingerprint({ ...parsed.data, originalText: draft.originalText });
+    const cached = assistantTurns.get(lockKey, requestFingerprint, current);
+    if (cached) {
+      res.json(cached);
+      return;
+    }
     if (parsed.data.currentQuestionKey) {
       const key = parsed.data.currentQuestionKey;
       if (!parsed.data.unknown && !parsed.data.answer.trim()) {
@@ -462,9 +470,11 @@ router.post("/naqsh/assistant/next-question", async (req, res): Promise<void> =>
     }
 
     const firstQuestion = parsed.data.currentQuestionKey === null;
-    if (!allowNaqshAssistant(userId)) {
+    const allowance = assistantBudget.consume(userId, draft.id);
+    if (!allowance.allowed) {
+      res.setHeader("Retry-After", String(allowance.retryAfterSeconds));
       res.status(429).json({
-        error: "وصلت إلى الحد المؤقت لطلبات المساعد. يمكنك متابعة التوثيق يدويًا والمحاولة لاحقًا.",
+        error: `وصلت إلى الحد المؤقت لطلبات المساعد. يمكنك إعادة المحاولة بعد ${allowance.retryAfterSeconds} ثانية، أو متابعة الأسئلة المحفوظة يدويًا دون إعادة التسجيل أو التحويل.`,
       });
       return;
     }
@@ -503,6 +513,7 @@ router.post("/naqsh/assistant/next-question", async (req, res): Promise<void> =>
       },
       onDiagnostic: (event) => req.log.info(event, "Naqsh assistant turn"),
     });
+    assistantTurns.set(lockKey, requestFingerprint, result.fields, result);
     res.json(result);
   } catch (error) {
     if (error instanceof AssistantDraftConflictError) {
