@@ -433,7 +433,9 @@ function AudioCapture({
       if (!response.ok) {
         const body = await response.json().catch(() => ({})) as { error?: string };
         if (response.status === 422 && body.error?.includes('دقيقتين')) throw new Error('audio-too-long');
-        if (response.status === 415 || response.status === 400) throw new Error('unsupported-file');
+        if (response.status === 422 && body.error?.includes('نص واضح')) throw new Error('empty-transcript');
+        if (response.status === 400 || response.status === 415) throw new Error(`server-error:${body.error || 'صيغة التسجيل غير مدعومة.'}`);
+        if (body.error) throw new Error(`server-error:${body.error}`);
         throw new Error('request-failed');
       }
       const result = await response.json() as { text?: string };
@@ -447,6 +449,7 @@ function AudioCapture({
       else if (code === 'audio-too-long') setAudioError('مدة الملف أطول من دقيقتين. قصّره ثم أعد اختياره.');
       else if (code === 'unsupported-file') setAudioError('صيغة التسجيل غير مدعومة.');
       else if (code === 'empty-transcript') setAudioError('لم يظهر كلام واضح في التسجيل. لم يتغير النص الأصلي.');
+      else if (code.startsWith('server-error:')) setAudioError(code.slice('server-error:'.length));
       else setAudioError('تعذّر الاتصال بخدمة التحويل. لم يتغير النص الأصلي؛ حاول لاحقًا.');
     } finally {
       requestInFlight.current = false;

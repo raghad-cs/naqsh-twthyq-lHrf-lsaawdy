@@ -14,3 +14,9 @@ An HTTP success or valid model response alone does not establish successful extr
 **Why:** The user explicitly rejected calling extraction fixed merely because the service returned a response.
 
 **How to apply:** Distinguish offline pipeline tests with fixed responses from real-model verification. Report their different limits clearly; offline success never authorizes an additional live request.
+
+For transcription diagnostics, log only safe metadata such as byte size, MIME type, detected format, processing stage, duration, and sanitized provider status/code. Never log audio bytes, transcript text, filenames, credentials, or raw provider error bodies.
+
+**Why:** The user explicitly required diagnosing speech failures without exposing keys or recording content.
+
+**How to apply:** Review every new transcription log field before shipping; do not use raw exception messages or request bodies.

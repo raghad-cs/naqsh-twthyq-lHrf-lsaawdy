@@ -152,6 +152,24 @@ function detectAudioFormat(buffer: Buffer): "wav" | "mp3" | "webm" | "mp4" | "m4
   return null;
 }
 
+function safeAudioErrorMetadata(error: unknown) {
+  if (!error || typeof error !== "object") return { errorType: "UnknownError" };
+  const detail = error as { name?: unknown; status?: unknown; code?: unknown };
+  const providerCode =
+    typeof detail.code === "string" &&
+    /^[A-Z0-9_-]{1,48}$/i.test(detail.code)
+      ? detail.code
+      : undefined;
+  return {
+    errorType: typeof detail.name === "string" ? detail.name : "UnknownError",
+    providerStatus:
+      typeof detail.status === "number" && detail.status >= 400 && detail.status <= 599
+        ? detail.status
+        : undefined,
+    providerCode,
+  };
+}
+
 async function readAudioDurationSeconds(
   buffer: Buffer,
   format: "wav" | "mp3" | "webm" | "mp4" | "m4a" | "ogg",
@@ -553,6 +571,10 @@ router.post("/naqsh/transcription", async (req, res): Promise<void> => {
     return;
   }
 
+  let stage = "file_validation";
+  let uploadMetadata:
+    | { fileSizeBytes: number; mimeType: string; detectedFormat?: string; durationSeconds?: number }
+    | undefined;
   const lockKey = userId;
   if (audioRequestsInFlight.has(lockKey)) {
     res.status(409).json({ error: "ما زال الملف السابق قيد المعالجة." });
@@ -586,17 +608,40 @@ router.post("/naqsh/transcription", async (req, res): Promise<void> => {
 
       const format = detectAudioFormat(file.buffer);
       if (!format) {
+        req.log.warn({
+          stage,
+          fileSizeBytes: file.size,
+          mimeType: file.mimetype.toLowerCase(),
+          result: "unsupported_magic_bytes",
+        }, "Naqsh transcription upload rejected");
         res.status(400).json({ error: "تعذّر التعرّف على صيغة الصوت." });
         return;
       }
+      uploadMetadata = {
+        fileSizeBytes: file.size,
+        mimeType: file.mimetype.toLowerCase(),
+        detectedFormat: format,
+      };
+      stage = "duration_probe";
       let durationSeconds: number;
       try {
         durationSeconds = await readAudioDurationSeconds(file.buffer, format);
-      } catch {
+      } catch (error) {
+        req.log.warn({
+          stage,
+          ...uploadMetadata,
+          ...safeAudioErrorMetadata(error),
+        }, "Naqsh transcription stopped before provider");
         res.status(422).json({ error: "تعذّر التحقق من مدة الملف. استخدمي تسجيلًا آخر أو تابعي بالكتابة." });
         return;
       }
+      uploadMetadata.durationSeconds = Math.round(durationSeconds * 10) / 10;
       if (durationSeconds > MAX_AUDIO_SECONDS) {
+        req.log.warn({
+          stage,
+          ...uploadMetadata,
+          result: "duration_limit_exceeded",
+        }, "Naqsh transcription upload rejected");
         res.status(422).json({ error: "مدة التسجيل تتجاوز دقيقتين. قصّري الملف قبل المحاولة." });
         return;
       }
@@ -606,6 +651,18 @@ router.post("/naqsh/transcription", async (req, res): Promise<void> => {
         return;
       }
 
+      const { ensureCompatibleFormat, speechToText } = await import(
+        "@workspace/integrations-openai-ai-server/audio"
+      );
+      let providerAudio = file.buffer;
+      let providerFormat: "wav" | "mp3" | "webm" | "mp4" | "m4a" | "ogg" = format;
+      if (format === "webm") {
+        stage = "audio_normalization";
+        const normalized = await ensureCompatibleFormat(file.buffer);
+        providerAudio = normalized.buffer;
+        providerFormat = normalized.format;
+      }
+
       if (!allowNaqshTranscription(userId)) {
         res.status(429).json({
           error: "وصلت إلى الحد المؤقت لطلبات تحويل الصوت. بقي التسجيل محفوظًا؛ يمكنك المحاولة لاحقًا أو متابعة الكتابة.",
@@ -613,16 +670,39 @@ router.post("/naqsh/transcription", async (req, res): Promise<void> => {
         return;
       }
 
-      const { speechToText } = await import(
-        "@workspace/integrations-openai-ai-server/audio"
-      );
-      const text = (await speechToText(file.buffer, format)).trim();
+      stage = "provider_request";
+      req.log.info({
+        stage,
+        ...uploadMetadata,
+        providerFormat,
+        providerAudioSizeBytes: providerAudio.length,
+        model: "gpt-4o-mini-transcribe",
+      }, "Naqsh transcription request prepared");
+      const text = (await speechToText(providerAudio, providerFormat)).trim();
+      stage = "provider_response";
+      req.log.info({
+        stage,
+        ...uploadMetadata,
+        providerFormat,
+        transcriptCharacters: text.length,
+      }, "Naqsh transcription response received");
       if (!text) {
+        req.log.warn({
+          stage,
+          ...uploadMetadata,
+          providerFormat,
+          result: "empty_transcript",
+        }, "Naqsh transcription returned no text");
         res.status(422).json({ error: "لم يظهر نص واضح في الملف. يمكنك إعادة التسجيل أو الكتابة." });
         return;
       }
       res.json({ text: text.slice(0, 12000) });
-    } catch {
+    } catch (error) {
+      req.log.warn({
+        stage,
+        ...uploadMetadata,
+        ...safeAudioErrorMetadata(error),
+      }, "Naqsh transcription failed");
       res.status(502).json({ error: "تعذّر تحويل الصوت الآن. بقي التسجيل في جهازك." });
     } finally {
       audioRequestsInFlight.delete(lockKey);
