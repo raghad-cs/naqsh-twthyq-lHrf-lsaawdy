@@ -136,6 +136,7 @@ export interface NaqshCraft {
   name: string;
   cardDescription: string;
   summary: string;
+  craftStory: string;
   image: string;
   imageAlt: string;
   materials: string[];

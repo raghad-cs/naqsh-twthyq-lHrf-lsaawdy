@@ -257,13 +257,13 @@ router.post("/naqsh/drafts", async (req, res): Promise<void> => {
     return;
   }
   if (!allowDraftCreate(guestSessionId)) {
-    res.status(429).json({ error: "وصلت إلى حد إنشاء المسودات لهذا المتصفح. انتظر قليلًا ثم أعد المحاولة." });
+    res.status(429).json({ error: "وصلت إلى حد بدء التوثيق لهذا المتصفح. انتظر قليلًا ثم أعد المحاولة." });
     return;
   }
 
   const parsed = naqshDraftInputSchema.safeParse(req.body);
   if (!parsed.success) {
-    res.status(400).json({ error: "تعذّر حفظ المسودة. راجعي النص والحقول." });
+    res.status(400).json({ error: "تعذّر حفظ بطاقة التوثيق. راجعي النص والحقول." });
     return;
   }
 
@@ -298,13 +298,13 @@ router.get("/naqsh/drafts/:id", async (req, res): Promise<void> => {
 
   const id = z.string().uuid().safeParse(req.params.id);
   if (!id.success) {
-    res.status(400).json({ error: "معرّف المسودة غير صالح." });
+    res.status(400).json({ error: "معرّف بطاقة التوثيق غير صالح." });
     return;
   }
 
   const draft = await ownedDraft(userId, id.data);
   if (!draft) {
-    res.status(404).json({ error: "لم نعثر على هذه المسودة." });
+    res.status(404).json({ error: "لم نعثر على بطاقة التوثيق." });
     return;
   }
   res.json(toNaqshDraftResponse(draft));
@@ -317,7 +317,7 @@ router.patch("/naqsh/drafts/:id", async (req, res): Promise<void> => {
   const id = z.string().uuid().safeParse(req.params.id);
   const body = naqshDraftInputSchema.safeParse(req.body);
   if (!id.success || !body.success) {
-    res.status(400).json({ error: "تعذّر حفظ المسودة. راجعي النص والحقول." });
+    res.status(400).json({ error: "تعذّر حفظ بطاقة التوثيق. راجعي النص والحقول." });
     return;
   }
 
@@ -338,7 +338,7 @@ router.patch("/naqsh/drafts/:id", async (req, res): Promise<void> => {
     .returning();
 
   if (!draft) {
-    res.status(404).json({ error: "المسودة غير متاحة للتعديل." });
+    res.status(404).json({ error: "بطاقة التوثيق غير متاحة للتعديل." });
     return;
   }
 
@@ -371,7 +371,7 @@ router.post("/naqsh/drafts/:id/submit", async (req, res): Promise<void> => {
 
   const draft = await ownedDraft(userId, id.data);
   if (!draft || !["draft", "needs_changes"].includes(draft.status)) {
-    res.status(404).json({ error: "المسودة غير متاحة للإرسال." });
+    res.status(404).json({ error: "بطاقة التوثيق غير متاحة للإرسال." });
     return;
   }
 
@@ -459,7 +459,7 @@ router.post("/naqsh/assistant/next-question", async (req, res): Promise<void> =>
   try {
     const draft = await ownedDraft(userId, parsed.data.draftId);
     if (!draft || !["draft", "needs_changes"].includes(draft.status)) {
-      res.status(404).json({ error: "المسودة غير متاحة للإرشاد." });
+      res.status(404).json({ error: "بطاقة التوثيق غير متاحة للإرشاد." });
       return;
     }
 
@@ -561,13 +561,13 @@ router.post("/naqsh/assistant/next-question", async (req, res): Promise<void> =>
 
     const content = completion.choices[0]?.message.content;
     if (!content) {
-      res.status(502).json({ error: "لم يصل رد صالح. بقيت المسودة كما هي." });
+      res.status(502).json({ error: "لم يصل رد صالح. بقيت معلومات البطاقة كما هي." });
       return;
     }
 
     const output = assistantOutputSchema.safeParse(JSON.parse(content));
     if (!output.success) {
-      res.status(502).json({ error: "لم يصل رد صالح. بقيت المسودة كما هي." });
+      res.status(502).json({ error: "لم يصل رد صالح. بقيت معلومات البطاقة كما هي." });
       return;
     }
 
@@ -601,7 +601,7 @@ router.post("/naqsh/assistant/next-question", async (req, res): Promise<void> =>
       .returning();
 
     if (!saved) {
-      res.status(409).json({ error: "تغيّرت حالة المسودة. أعدي فتحها قبل المتابعة." });
+      res.status(409).json({ error: "تغيّرت حالة بطاقة التوثيق. أعيدي فتحها قبل المتابعة." });
       return;
     }
 

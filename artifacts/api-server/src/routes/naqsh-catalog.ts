@@ -93,6 +93,7 @@ async function toPublicCraft(
     name: craft.name,
     cardDescription: craft.cardDescription,
     summary: craft.summary,
+    craftStory: craft.craftStory,
     image: craft.image,
     imageAlt: craft.imageAlt,
     materials: craft.materials,

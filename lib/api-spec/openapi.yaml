@@ -656,6 +656,8 @@ components:
           type: string
         summary:
           type: string
+        craftStory:
+          type: string
         image:
           type: string
         imageAlt:
@@ -692,7 +694,7 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/NaqshStory"
-      required: [id, slug, name, cardDescription, summary, image, imageAlt, materials, tools, uses, steps, methodNote, isUnderDocumentation, regions, references, stories]
+      required: [id, slug, name, cardDescription, summary, craftStory, image, imageAlt, materials, tools, uses, steps, methodNote, isUnderDocumentation, regions, references, stories]
     NaqshCraftList:
       type: array
       items:

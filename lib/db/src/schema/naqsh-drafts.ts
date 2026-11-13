@@ -42,6 +42,7 @@ export const naqshCraftsTable = pgTable(
     name: text("name").notNull(),
     cardDescription: text("card_description").notNull(),
     summary: text("summary").notNull(),
+    craftStory: text("craft_story").notNull().default(""),
     image: text("image").notNull().default(""),
     imageAlt: text("image_alt").notNull().default(""),
     materials: jsonb("materials").$type<string[]>().notNull().default([]),

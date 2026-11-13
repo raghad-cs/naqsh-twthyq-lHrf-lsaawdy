@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import {
   db,
   naqshCraftRegionsTable,
@@ -7,26 +7,11 @@ import {
 } from "@workspace/db";
 import { naqshCraftSeeds, naqshRegions } from "../data/naqsh-catalog";
 
-const refreshedCatalogSlugs = new Set([
-  "madinah-rowashin",
-  "asir-wood-tar",
-  "northern-kohl",
-  "northern-henna",
-  "najran-hubar",
-  "baha-janabi",
-  "jouf-stone-carving",
-  "riyadh-dallah",
-  "makkah-silver",
-  "tabuk-leatherwork",
-  "hail-pottery",
-  "jazan-fishing-nets",
-]);
 const regionScopedSlugs = new Set(["sadu", "khous"]);
 
 /**
- * Insert starter reference data once. Conflicts are intentionally ignored:
- * edits made by the team are never overwritten, except for explicitly refreshed
- * reference cards and the two user-requested region assignments.
+ * Insert starter reference data once. Existing catalog edits are preserved.
+ * Story text is filled only when the current record has no team-authored text.
  */
 export async function seedNaqshCatalog() {
   await db
@@ -48,6 +33,7 @@ export async function seedNaqshCatalog() {
         name: craft.name,
         cardDescription: craft.cardDescription,
         summary: craft.summary,
+        craftStory: craft.craftStory,
         image: craft.image,
         imageAlt: craft.imageAlt,
         materials: [...craft.materials],
@@ -61,35 +47,15 @@ export async function seedNaqshCatalog() {
       })
       .onConflictDoNothing({ target: naqshCraftsTable.slug });
 
-    if (refreshedCatalogSlugs.has(craft.slug)) {
-      await db
-        .update(naqshCraftsTable)
-        .set({
-          ...(craft.slug === "madinah-rowashin" ||
-          craft.slug === "asir-wood-tar" ||
-          craft.slug === "northern-kohl" ||
-          craft.slug === "northern-henna" ||
-          craft.slug === "najran-hubar" ||
-          craft.slug === "baha-janabi" ||
-          craft.slug === "jouf-stone-carving"
-            ? {
-                name: craft.name,
-                materials: [...craft.materials],
-                tools: [...craft.tools],
-                uses: [...craft.uses],
-                steps: [...craft.steps],
-                isUnderDocumentation: craft.isUnderDocumentation,
-              }
-            : {}),
-          cardDescription: craft.cardDescription,
-          summary: craft.summary,
-          image: craft.image,
-          imageAlt: craft.imageAlt,
-          methodNote: craft.methodNote,
-          references: craft.references.map((reference) => ({ ...reference })),
-        })
-        .where(eq(naqshCraftsTable.slug, craft.slug));
-    }
+    await db
+      .update(naqshCraftsTable)
+      .set({ craftStory: craft.craftStory })
+      .where(
+        and(
+          eq(naqshCraftsTable.slug, craft.slug),
+          eq(naqshCraftsTable.craftStory, ""),
+        ),
+      );
 
     const [savedCraft] = await db
       .select({ id: naqshCraftsTable.id })

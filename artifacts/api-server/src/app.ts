@@ -54,7 +54,7 @@ app.use(
       return;
     }
     logger.error({ err: error }, "Naqsh API request failed");
-    res.status(500).json({ error: "حدث خطأ غير متوقع. بقيت المسودة محفوظة؛ أعيدي المحاولة." });
+    res.status(500).json({ error: "حدث خطأ غير متوقع. بقيت معلومات البطاقة محفوظة؛ أعيدي المحاولة." });
   },
 );
 

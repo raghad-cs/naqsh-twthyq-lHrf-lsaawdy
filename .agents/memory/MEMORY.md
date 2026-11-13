@@ -1,2 +1,3 @@
 - [App Storage decision](naqsh-storage.md) — image storage is deferred; get explicit approval before provisioning App Storage.
 - [Naqsh ornament visibility](naqsh-ornament-visibility.md) — decorative motifs must be clearly visible in screenshots while remaining restrained.
+- [Naqsh schema updates](naqsh-db-schema.md) — development schema push hits an existing craft-slug index conflict; keep fixes additive and development-only.

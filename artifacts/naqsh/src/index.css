@@ -486,6 +486,8 @@ button, a { -webkit-tap-highlight-color: transparent; }
 .detail-section h2 { font-size: 23px; margin: 0; color: #49382a; }
 .detail-section > p, .detail-section-heading p { color: #786b5e; line-height: 1.8; margin: 8px 0 0; }
 .detail-section-heading { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 18px; }
+.craft-origin-story { padding: 23px 26px; border: 1px solid #e4d4bd; border-inline-start: 4px solid #a96f4f; border-radius: 18px; background: #f5ede1; }
+.craft-origin-story .craft-origin-copy { max-width: 900px; margin: 13px 0 0; color: #514235; font-size: 17px; line-height: 2; }
 .region-list { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
 .region-chip { padding: 9px 15px; border-radius: 999px; border: 1px solid #d7c6ae; background: #f6f0e5; color: #624a35; font-weight: 600; font-size: 14px; }
 .detail-field { min-height: 108px; border-radius: 17px; border: 1px solid #ddcfbc; background: #f6f0e5; padding: 18px; }
