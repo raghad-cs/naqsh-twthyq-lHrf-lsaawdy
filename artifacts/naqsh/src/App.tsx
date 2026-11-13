@@ -77,10 +77,16 @@ function LoadingState({ label }: { label: string }) { return <div className="doc
 
 function HomePage() {
   const query = useListNaqshCrafts(undefined, { query: { queryKey: getListNaqshCraftsQueryKey() } });
+  const featuredCrafts = query.data
+    ? ['sadu', 'jazan-fishing-nets'].flatMap((slug) => {
+      const craft = query.data.find((item) => item.slug === slug);
+      return craft ? [craft] : [];
+    })
+    : [];
   return <div className="page-frame">
     <section className="hero appear"><div><span className="eyebrow">ذاكرة تُروى بأمانة</span><h1>لكل صنعة حكاية<br /><em>تستحق البقاء</em></h1><p className="hero-copy">نحفظ الحرف السعودية وقصص أصحابها، لتبقى معرفتها حيّة للأجيال القادمة</p><div className="hero-actions"><Link href="/explore" className="button-primary" data-testid="link-home-explore">استكشف الحرف <ArrowLeft aria-hidden="true" /></Link><Link href="/document" className="button-secondary" data-testid="link-home-document"><FileText aria-hidden="true" /> وثّق حرفة</Link></div><div className="home-note"><ShieldCheck aria-hidden="true" /><span>كل رواية عامة تمر بمراجعة قبل اعتمادها.</span></div></div><div className="hero-visual"><img className="hero-image" src={`${import.meta.env.BASE_URL}images/home-weaving.jpg`} alt="يدان تجدلان شرائح الخوص" fetchPriority="high" /></div></section>
     <section className="section"><div className="section-heading"><div><span className="eyebrow">دليل الحرف</span><h2>تعرّف على الحرفة من مصادرها.</h2></div><p>المعلومات المرجعية مستقلة، وروايات المشاركين المعتمدة تظهر في مساحتها الخاصة.</p></div>
-      {query.isLoading ? <LoadingState label="جارٍ تحميل دليل الحرف من الخدمة…" /> : query.isError ? <QueryError message="تعذر تحميل الحرف من الخدمة." retry={() => { void query.refetch(); }} /> : query.data?.length ? <CraftCards crafts={query.data.slice(0, 2)} /> : <div className="empty-state" data-testid="status-home-crafts-empty"><h2>لا توجد حرف منشورة بعد</h2><p>سيظهر هنا محتوى الدليل عند توفره.</p></div>}
+      {query.isLoading ? <LoadingState label="جارٍ تحميل دليل الحرف من الخدمة…" /> : query.isError ? <QueryError message="تعذر تحميل الحرف من الخدمة." retry={() => { void query.refetch(); }} /> : featuredCrafts.length ? <CraftCards crafts={featuredCrafts} /> : <div className="empty-state" data-testid="status-home-crafts-empty"><h2>لا توجد حرف منشورة بعد</h2><p>سيظهر هنا محتوى الدليل عند توفره.</p></div>}
       <div className="section-foot-link"><Link href="/explore" className="button-quiet" data-testid="link-home-all-crafts">تصفّح الدليل كاملًا <ArrowLeft aria-hidden="true" /></Link></div>
     </section>
     <section className="section"><div className="promise-band"><span className="promise-icon"><LockKeyhole aria-hidden="true" /></span><div><h3>احكِ لنا عن حرفتك</h3><p>شارك قصتك بصوتك أو بالكتابة، وسنساعدك على توثيق تفاصيلها خطوة بخطوة.</p></div><Link href="/document" className="button-secondary" data-testid="link-home-preserve">ابدأ التوثيق <ArrowLeft aria-hidden="true" /></Link></div></section>
@@ -88,8 +94,11 @@ function HomePage() {
   </div>;
 }
 
-function CraftCards({ crafts }: { crafts: Array<{ slug: string; name: string; cardDescription: string; image?: string; imageAlt?: string }> }) {
-  return <div className="craft-grid">{crafts.map((craft) => <Link key={craft.slug} href={`/craft/${craft.slug}`} className={`craft-card${craft.slug === 'khous' ? ' khous' : ''}`} data-testid={`card-craft-${craft.slug}`}><div className="craft-card-media"><CraftImage slug={craft.slug} image={craft.image} alt={altFor(craft.slug, craft.imageAlt)} loading="lazy" /></div><div className="craft-card-copy"><h3>{craft.name}</h3><p>{craft.cardDescription}</p></div><div className="craft-card-bottom"><span>تعرّف على الحرفة</span><span className="round-arrow"><ArrowLeft aria-hidden="true" /></span></div></Link>)}</div>;
+function CraftCards({ crafts }: { crafts: NaqshCraft[] }) {
+  return <div className="craft-grid">{crafts.map((craft) => {
+    const regionNames = craft.regions.map((region) => region.displayName || region.name).filter(Boolean);
+    return <Link key={craft.slug} href={`/craft/${craft.slug}`} className={`craft-card${craft.slug === 'khous' ? ' khous' : ''}`} data-testid={`card-craft-${craft.slug}`}><div className="craft-card-media"><CraftImage slug={craft.slug} image={craft.image} alt={altFor(craft.slug, craft.imageAlt)} loading="lazy" /></div><div className="craft-card-copy"><h3>{craft.name}</h3><span className="craft-card-region" data-testid={`text-craft-region-${craft.slug}`}><MapPin aria-hidden="true" />{regionNames.length ? regionNames.join('، ') : 'منطقة غير موثقة'}</span><p>{craft.cardDescription}</p></div><div className="craft-card-bottom"><span>تعرّف على الحرفة</span><span className="round-arrow"><ArrowLeft aria-hidden="true" /></span></div></Link>;
+  })}</div>;
 }
 
 function RegionalStories({ crafts, regionName }: { crafts: NaqshCraft[]; regionName?: string }) {

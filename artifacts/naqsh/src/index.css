@@ -387,11 +387,17 @@ button, a { -webkit-tap-highlight-color: transparent; }
 ::selection { background: #d8b99b; color: #34261e; }
 .naqsh-app { min-height: 100dvh; overflow: hidden; position: relative; }
 .naqsh-app::before {
-  content: ''; position: fixed; inset: 0; pointer-events: none; z-index: 10; opacity: .045;
+  content: ''; position: fixed; inset: 0; pointer-events: none; z-index: 0; opacity: .045;
   background-image: repeating-linear-gradient(45deg, transparent 0 9px, #6d4938 9px 10px), repeating-linear-gradient(-45deg, transparent 0 9px, #6d4938 9px 10px);
   background-size: 34px 34px; mask-image: linear-gradient(to bottom, #000 0, transparent 28rem);
 }
+.naqsh-app > main { position: relative; z-index: 1; }
 .site-header { position: relative; z-index: 20; max-width: 1320px; padding: 22px 36px; margin: 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 24px; }
+.site-header::after {
+  content: ''; position: absolute; left: 50%; bottom: 5px; width: 76px; height: 6px;
+  transform: translateX(-50%); pointer-events: none; opacity: .24;
+  background: repeating-conic-gradient(from 45deg, #8b6043 0 25%, #b18b5b 0 50%, #6f7956 0 75%, #8b6043 0) 50% / 8px 8px;
+}
 .brand { display: inline-flex; align-items: center; gap: 12px; text-decoration: none; color: inherit; }
 .brand-mark { width: 42px; height: 42px; display: grid; place-items: center; border-radius: 14px; color: #f7efdf; background: #684936; box-shadow: inset 0 0 0 1px #b78b66; }
 .brand-name { font-size: 24px; font-weight: 700; letter-spacing: -.04em; }
@@ -439,6 +445,8 @@ button, a { -webkit-tap-highlight-color: transparent; }
 .craft-card[data-testid="card-craft-khous"] .craft-card-media img { object-position: center 48%; }
 .craft-card-copy { padding: 20px 24px 0; }
 .craft-card h3 { font-size: 30px; margin: 0 0 7px; }
+.craft-card-region { display:inline-flex; align-items:center; gap:6px; margin:1px 0 9px; padding:5px 10px; border:1px solid #e0d2bd; border-radius:999px; background:#eee5d6; color:#72543b; font-size:13px; font-weight:600; line-height:1.4; }
+.craft-card-region svg { width:14px; height:14px; flex:0 0 14px; }
 .craft-card p { color: #75675b; margin: 0; font-size: 15px; line-height: 1.85; }
 .craft-card-bottom { display: flex; justify-content: space-between; align-items: center; margin-top: auto; padding: 18px 24px 20px; color: #705941; font-size: 13px; font-weight: 600; }
 .round-arrow { width: 42px; height: 42px; display: grid; place-items: center; border: 1px solid #bba48a; border-radius: 50%; color: #5b4130; }
@@ -694,6 +702,13 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+}
+
+.craft-detail-head.craft-asir-wood-tar { position: relative; }
+.craft-detail-head.craft-asir-wood-tar::after {
+  content: ''; position: absolute; right: 0; bottom: 14px; width: 112px; height: 14px;
+  pointer-events: none; opacity: .38; border-block: 1px solid #a77a57;
+  background: repeating-conic-gradient(from 45deg, #8b6043 0 25%, #b18b5b 0 50%, #6f7956 0 75%, #8b6043 0) 50% / 14px 14px;
 }
 
 .header-actions { display:flex; align-items:center; gap:10px; }
