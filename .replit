@@ -21,3 +21,9 @@ timeoutMs = 20000
 
 [nix]
 channel = "stable-25_05"
+
+[userenv]
+
+[userenv.development]
+NAQSH_ASSISTANT_ENABLED = "false"
+NAQSH_TRANSCRIPTION_ENABLED = "false"
